@@ -9,6 +9,7 @@ import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { MouseEvent, ReactNode } from "react";
+import type { PickState } from "@/lib/cart";
 import { Button } from "./Button";
 
 export interface InfoLine {
@@ -23,19 +24,28 @@ interface InfoCardProps {
   subtitle?: string;
   badges?: ReactNode;
   lines: InfoLine[];
-  /** 달력 담기 상태. undefined면 버튼을 숨김 (저장소 준비 전) */
-  added?: boolean;
+  /** 담기 상태: none(안 고름) · selected(담을 항목에 있음) · saved(이미 내 공간에 있음). undefined면 버튼을 숨김 (준비 전) */
+  pick?: PickState;
   onToggle?: () => void;
   onDetail: () => void;
   dimmed?: boolean;
 }
 
+const PICK_LABEL: Record<PickState, { text: string; action: string; tip: string }> = {
+  none: { text: "담기", action: "담기", tip: "담을 항목에 넣습니다. 아래 [내 공간에 담기]로 달력·연간 계획에 한 번에 담습니다 (카드를 눌러도 됩니다)" },
+  selected: { text: "선택됨 ✓", action: "선택 해제", tip: "다시 누르면 담을 항목에서 뺍니다" },
+  saved: { text: "내 공간에 담김", action: "내 공간에 담김", tip: "이미 내 공간의 달력·연간 계획에 있습니다" },
+};
+
 /**
- * 카드 한 장: 제목 / 구분선 / 요약 줄 / [달력에 담기] [상세보기]
+ * 카드 한 장: 제목 / 구분선 / 요약 줄 / [담기] [상세보기]
  * 카드 아무 곳이나 눌러도 담기·빼기가 된다 (마우스 편의. 키보드·화면낭독기는 같은 기능의 버튼을 쓴다).
  */
-export function InfoCard({ title, subtitle, badges, lines, added, onToggle, onDetail, dimmed }: InfoCardProps) {
-  const toggleable = added !== undefined && !!onToggle;
+export function InfoCard({ title, subtitle, badges, lines, pick, onToggle, onDetail, dimmed }: InfoCardProps) {
+  const toggleable = pick !== undefined && !!onToggle;
+  const selected = pick === "selected";
+  const saved = pick === "saved";
+  const marked = selected || saved;
   const onCardClick = (e: MouseEvent<HTMLElement>) => {
     if (!toggleable) return;
     // 버튼·링크를 누른 경우와 글자를 드래그해 선택한 경우는 제외
@@ -56,15 +66,15 @@ export function InfoCard({ title, subtitle, badges, lines, added, onToggle, onDe
         flexDirection: "column",
         p: 2,
         borderRadius: 1,
-        borderColor: added ? "primary.main" : "var(--app-border)",
-        bgcolor: added ? "var(--app-current-month)" : undefined,
+        borderColor: selected ? "primary.main" : saved ? "success.main" : "var(--app-border)",
+        bgcolor: marked ? "var(--app-current-month)" : undefined,
         opacity: dimmed ? 0.65 : 1,
-        cursor: toggleable ? "pointer" : undefined,
+        cursor: toggleable && !saved ? "pointer" : undefined,
         transition: "box-shadow .15s, border-color .15s",
-        "&:hover": { boxShadow: "0 4px 12px var(--app-shadow-hover)", ...(toggleable && !added ? { borderColor: "primary.light" } : {}) },
+        "&:hover": { boxShadow: "0 4px 12px var(--app-shadow-hover)", ...(toggleable && !marked ? { borderColor: "primary.light" } : {}) },
       }}
     >
-      {added && <CheckCircleIcon aria-hidden="true" sx={{ position: "absolute", top: 10, right: 10, fontSize: 20, color: "primary.main" }} />}
+      {marked && <CheckCircleIcon aria-hidden="true" sx={{ position: "absolute", top: 10, right: 10, fontSize: 20, color: saved ? "success.main" : "primary.main" }} />}
       {badges && (
         <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5, mb: 1 }}>
           {badges}
@@ -120,24 +130,26 @@ export function InfoCard({ title, subtitle, badges, lines, added, onToggle, onDe
       </Box>
       <Stack spacing={1} sx={{ mt: 2 }}>
         {toggleable && (
-          <Tooltip title={added ? "다시 누르면 달력과 연간 계획에서 뺍니다" : "달력에 담고 연간 계획 목표로 추가합니다 (카드를 눌러도 됩니다)"}>
+          <Tooltip title={PICK_LABEL[pick].tip}>
             <Button
-              variant={added ? "primary" : "secondary"}
+              variant={selected ? "primary" : "secondary"}
               onClick={onToggle}
-              aria-label={`${title} ${added ? "달력에서 빼기" : "달력에 담기"}`}
-              aria-pressed={added}
+              aria-label={`${title} ${PICK_LABEL[pick].action}`}
+              aria-pressed={saved ? undefined : selected}
               sx={
-                added
+                selected
                   ? { width: "100%" }
-                  : {
-                      width: "100%",
-                      borderColor: "primary.main",
-                      color: "primary.main",
-                      "&:hover": { bgcolor: "var(--app-brand-soft)", borderColor: "primary.main" },
-                    }
+                  : saved
+                    ? { width: "100%", borderColor: "success.main", color: "var(--app-success-text)", "&:hover": { borderColor: "success.main" } }
+                    : {
+                        width: "100%",
+                        borderColor: "primary.main",
+                        color: "primary.main",
+                        "&:hover": { bgcolor: "var(--app-brand-soft)", borderColor: "primary.main" },
+                      }
               }
             >
-              {added ? "담김 ✓" : "달력에 담기"}
+              {PICK_LABEL[pick].text}
             </Button>
           </Tooltip>
         )}

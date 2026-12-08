@@ -696,7 +696,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 
 ## 8. 범위 밖 (확장 아이디어, 지금은 구현하지 않음)
 
-- 여러 기기 동기화 (Supabase/Firebase + 로그인), `UserDataStore` 인터페이스로 교체
+- ~~여러 기기 동기화 (Supabase/Firebase + 로그인)~~ → 2026-12 구현: Supabase Google 로그인 + `user_data` 테이블 동기화, 내 공간(`/my`: 달력|이번 달 계획, 전체 보기, 일정 추가). 메인 ①②③은 장바구니처럼 담을 항목에 모아 [내 공간에 담기 →]. localStorage는 캐시로 유지 (docs/supabase-setup.md)
 - 공휴일 표시 (공공데이터포털 특일정보 API)
 - 마감 임박 알림 (이메일/푸시)
 - 채용공고 상세 페이지, 즐겨찾기

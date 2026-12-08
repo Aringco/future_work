@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 
 interface SectionProps {
   id: string;
-  index: number;
+  /** 제목 앞 번호 (①②…). 없으면 번호 없이 */
+  index?: number;
   title: string;
   description?: string;
   /** 제목 오른쪽 영역 (마지막 갱신 시각, 새로고침 버튼 등) */
@@ -23,9 +24,11 @@ export function Section({ id, index, title, description, actions, children }: Se
       <Box component="header" sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, borderBottom: 1, borderColor: "var(--app-border-soft)", px: { xs: 2.5, sm: 3 }, py: 2 }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography component="h2" id={headingId} sx={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.01em" }}>
-            <Box component="span" aria-hidden="true" sx={{ mr: 0.75, color: "primary.main" }}>
-              {CIRCLED[index - 1] ?? index}
-            </Box>
+            {index !== undefined && (
+              <Box component="span" aria-hidden="true" sx={{ mr: 0.75, color: "primary.main" }}>
+                {CIRCLED[index - 1] ?? index}
+              </Box>
+            )}
             {title}
           </Typography>
           {description && (

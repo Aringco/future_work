@@ -46,10 +46,15 @@ export function mergeUserData(base: UserData, incoming: UserData): UserData {
   for (const [m, p] of Object.entries(incoming.plans)) plans[m] = plans[m] ? mergePlan(plans[m], p) : p;
 
   const seen = [...new Set([...base.seenJobIds, ...incoming.seenJobIds])];
+  // 관심 종목·어학 시험 설정은 기존 값이 없을 때만 가져온 값을 쓴다
+  const savedQnetFilters = base.savedQnetFilters ?? incoming.savedQnetFilters;
+  const savedLangTests = base.savedLangTests ?? incoming.savedLangTests;
   return {
     ...base,
     events,
     plans,
     seenJobIds: seen.length > MAX_SEEN_JOBS ? seen.slice(seen.length - MAX_SEEN_JOBS) : seen,
+    ...(savedQnetFilters ? { savedQnetFilters } : {}),
+    ...(savedLangTests ? { savedLangTests } : {}),
   };
 }

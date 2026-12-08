@@ -9,32 +9,18 @@ import { Button } from "@/components/ui/Button";
 import type { InfoLine } from "@/components/ui/InfoCard";
 import { Modal } from "@/components/ui/Modal";
 import { formatRange, isWithin, type DateRange } from "@/lib/date";
-import { DEFAULT_ADD_KINDS, isLangSchedule, kindLabel, lastDate, QNET_KIND_ORDER, TOEIC_KIND_ORDER, scheduleStatus } from "@/lib/exam-kinds";
-import type { ExamDateKind, ExamSchedule } from "@/types/exam";
+import type { PickState } from "@/lib/cart";
+import { isLangSchedule, kindLabel, lastDate, QNET_KIND_ORDER, TOEIC_KIND_ORDER, scheduleStatus } from "@/lib/exam-kinds";
+import type { ExamSchedule } from "@/types/exam";
 
-/** 시험 섹션 ↔ 사용자 달력 연결 */
-export interface ExamCalendarBridge {
-  /** 해당 회차에서 이미 달력에 담긴 kind */
-  addedKinds: (scheduleKey: string) => ReadonlySet<ExamDateKind>;
-  onAdd: (schedule: ExamSchedule, kinds: ExamDateKind[]) => { added: number; skipped: number };
-  onRemove: (scheduleKey: string) => number;
-  /** 달력에 담긴 회차 키 전체 */
-  addedScheduleKeys: ReadonlySet<string>;
-}
-
-/** 카드의 [달력에 담기] 한 번으로 담는 항목 (일정에 있는 기본 항목) */
-export function defaultKinds(s: ExamSchedule): ExamDateKind[] {
-  return DEFAULT_ADD_KINDS[s.source].filter((k) => s.dates[k]?.length);
-}
-
-/** 담기/빼기 토글. 결과 메시지를 돌려준다 */
-export function toggleExam(bridge: ExamCalendarBridge, s: ExamSchedule): string {
-  if (bridge.addedKinds(s.key).size > 0) {
-    const n = bridge.onRemove(s.key);
-    return `${n}개 일정을 달력과 연간 계획에서 뺐습니다.`;
-  }
-  const { added } = bridge.onAdd(s, defaultKinds(s));
-  return `${added}개 일정을 달력에 담고 연간 계획 목표에 추가했습니다.`;
+/** 시험 섹션 ↔ 담을 항목(장바구니)·내 공간 연결 */
+export interface ExamPickBridge {
+  /** 회차의 담기 상태 (none · selected · saved) */
+  stateOf: (scheduleKey: string) => PickState;
+  /** 카드 담기/빼기. 알림으로 보여 줄 문구 (없으면 null) */
+  toggle: (schedule: ExamSchedule) => string | null;
+  /** 내 공간에 담겼거나 담을 항목에 있는 회차 키 (관심 종목에서 빼도 카드를 계속 보여 준다) */
+  keepKeys: ReadonlySet<string>;
 }
 
 /**

@@ -1,6 +1,6 @@
 /**
- * e2e-smoke.ts에서 이어서 실행하는 섹션별 검사 (달력·일정 추가·연간 계획).
- * 전제: e2e-smoke가 다가오는 토익 첫 회차(정기 접수·시험·성적 발표)를 담아 둔 상태.
+ * e2e-smoke.ts에서 이어서 실행하는 내 공간(/my) 검사 (달력·일정 추가·이번 달/연간 계획).
+ * 전제: 내 공간 페이지가 열려 있고, e2e-smoke가 다가오는 토익 첫 회차(정기 접수·시험·성적 발표)를 담아 둔 상태.
  */
 import type { Page } from "playwright-core";
 
@@ -19,17 +19,19 @@ export async function run(page: Page, check: Check): Promise<void> {
 }
 
 async function yearPlan(page: Page, check: Check) {
-  const sec = page.locator("#year-plan");
-  await sec.scrollIntoViewIfNeeded();
-  const cards = sec.locator("article");
-  await cards.first().waitFor();
-  check("연간 계획: 12개월 카드", (await cards.count()) === 12);
-
   const today = await page.evaluate(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date()));
   const [yy, mm] = today.split("-").map(Number);
   const curKey = today.slice(0, 7);
-  const cur = sec.locator(`article[aria-labelledby="plan-${curKey}"]`);
-  check("이번 달 강조", (await cur.textContent())?.includes("이번 달") ?? false);
+  // 이번 달은 오른쪽 "이번 달 계획"에서 편집하고, [전체 보기]를 누르면 아래에 연간 계획이 열린다
+  const cur = page.locator(`#this-month article[aria-labelledby="plan-${curKey}"]`);
+  check("이번 달 계획: 이번 달 카드", (await cur.count()) === 1 && ((await cur.textContent())?.includes("이번 달") ?? false));
+  check("연간 계획은 처음에 접혀 있음", (await page.locator("#year-plan").count()) === 0);
+  await page.locator("#this-month").getByRole("button", { name: "전체 보기" }).click();
+  const sec = page.locator("#year-plan");
+  await sec.waitFor();
+  const cards = sec.locator("article");
+  await cards.first().waitFor();
+  check("전체 보기 → 연간 계획 (이번 달 외 11개월 + 이번 달 자리)", (await cards.count()) === 11 && ((await sec.textContent())?.includes("이번 달 계획에서 편집") ?? false), `${await cards.count()}개`);
 
   // 목표 + 할 일 2개 추가 → 1개 완료 → 진행률 50%
   await cur.getByRole("textbox", { name: `${mm}월 목표`, exact: true }).fill("E2E 목표");
@@ -61,7 +63,8 @@ async function yearPlan(page: Page, check: Check) {
     const ey = Number(exam.start.slice(0, 4));
     const m = Number(exam.start.slice(5, 7));
     if (ey !== yy) await sec.getByRole("button", { name: ey > yy ? "다음 연도" : "이전 연도" }).click();
-    const card = sec.locator(`article[aria-labelledby="plan-${exam.start.slice(0, 7)}"]`);
+    // 이번 달이면 오른쪽 이번 달 계획에, 아니면 연간 계획에 있다 (같은 달이 두 곳에 그려지지 않음)
+    const card = page.locator(`article[aria-labelledby="plan-${exam.start.slice(0, 7)}"]`);
     const targets = card.getByRole("list", { name: `${m}월 목표 일정` });
     check("담은 시험이 해당 달 목표로 표시", (await targets.textContent())?.includes("토익") ?? false, (await targets.textContent().catch(() => "")) ?? "");
     const summary = card.getByRole("button", { name: /시험·접수 일정 \d+건/ });
@@ -78,9 +81,10 @@ async function yearPlan(page: Page, check: Check) {
     check("담은 시험이 해당 달 목표로 표시", false, "담은 토익 시험 없음");
   }
 
-  // JSON 내보내기
-  await sec.scrollIntoViewIfNeeded();
-  const [download] = await Promise.all([page.waitForEvent("download"), sec.getByRole("button", { name: "JSON 내보내기" }).click()]);
+  // JSON 내보내기 (아래 데이터 관리)
+  const dataSec = page.locator("#data");
+  await dataSec.scrollIntoViewIfNeeded();
+  const [download] = await Promise.all([page.waitForEvent("download"), dataSec.getByRole("button", { name: "JSON 내보내기" }).click()]);
   const name = download.suggestedFilename();
   check("JSON 내보내기", /^career-dashboard-\d{8}\.json$/.test(name), name);
 
@@ -94,7 +98,7 @@ async function yearPlan(page: Page, check: Check) {
     seenJobIds: [],
     exportedAt: now,
   };
-  await sec.locator('input[type="file"]').setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  await dataSec.locator('input[type="file"]').setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
   const dialog = page.getByRole("dialog");
   await dialog.waitFor({ timeout: 5000 }).catch(() => {});
   const hasDialog = await dialog.isVisible().catch(() => false);
@@ -104,6 +108,7 @@ async function yearPlan(page: Page, check: Check) {
   check("JSON 가져오기(합치기)", hasDialog && after.length === before + 1 && after.some((e) => e.id === "e2e-import-1"), `${before}→${after.length}`);
 
   // 연도 이동 (올해 ±1)
+  await sec.scrollIntoViewIfNeeded();
   await sec.getByRole("button", { name: "다음 연도" }).click();
   check("다음 연도 이동", (await sec.textContent())?.includes(`${yy + 1}년`) ?? false);
   check("+1년 이후는 이동 불가", await sec.getByRole("button", { name: "다음 연도" }).isDisabled());

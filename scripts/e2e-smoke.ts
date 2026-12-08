@@ -5,9 +5,11 @@
  *       npm run e2e                         (기본 http://localhost:3000)
  *       npm run e2e -- http://localhost:3123 [스크린샷 저장 폴더]
  *
- * 확인 항목: 6개 섹션 순서, ①②③ 접기/펼치기와 카드 로딩, 카드 한 번으로 달력 담기·빼기,
- *            담은 일정이 연간 계획 목표로 들어가는지, 공고 첨부문서, Q-net 종목 검색,
+ * 확인 항목: 메인 ①②③ + 담을 항목 막대, 접기/펼치기와 카드 로딩, 카드 담기(선택)·해제,
+ *            [내 공간에 담기 →]로 달력·연간 계획 목표에 들어가는지(로그인 기능 미설정 = 이 브라우저 저장),
+ *            공고 첨부문서, Q-net 종목 검색, 내 공간(/my)의 달력|이번 달 계획·전체 보기·일정 추가,
  *            새로고침 유지, 콘솔 오류/하이드레이션 경고 없음
+ * 채용공고·Q-net 카드는 .env.local의 공공데이터포털 키가 있어야 나온다 (어학은 키 없이 동작)
  */
 import { chromium, type Locator, type Page } from "playwright-core";
 
@@ -33,6 +35,11 @@ async function stored(page: Page): Promise<Stored> {
 }
 
 const allTargets = (s: Stored) => Object.values(s.plans).flatMap((p) => p.targets ?? []);
+
+/** 담을 항목(장바구니)의 key 목록 */
+async function cartKeys(page: Page): Promise<string[]> {
+  return page.evaluate(() => (JSON.parse(localStorage.getItem("career-dashboard:cart") ?? "[]") as { key: string }[]).map((i) => i.key));
+}
 
 async function expand(page: Page, id: string) {
   const header = page.locator(`#${id}-header`);
@@ -63,11 +70,17 @@ async function main() {
 
   // 1) 섹션 순서 · 처음에는 접혀 있음
   const ids = await page.$$eval("main section[id]", (els) => els.map((e) => e.id));
-  check("섹션 순서 ①→⑥", JSON.stringify(ids) === JSON.stringify(["jobs", "qnet", "toeic", "calendar", "add-event", "year-plan"]), ids.join(","));
+  check("메인 섹션: ①②③ + 담을 항목", JSON.stringify(ids) === JSON.stringify(["jobs", "qnet", "toeic", "cart"]), ids.join(","));
   await page.locator("#jobs-header").waitFor();
   const collapsed = await Promise.all(["jobs", "qnet", "toeic"].map((id) => page.locator(`#${id}-header`).getAttribute("aria-expanded")));
   check("①②③ 처음에는 접힘", collapsed.every((v) => v === "false"), collapsed.join(","));
 
+  // 공공데이터포털 키가 없으면 채용공고·자격사항은 카드가 나오지 않으므로 건너뛴다
+  const health = await page.evaluate(() => fetch("/api/health").then((r) => r.json()).catch(() => null));
+  const hasKey = !!health?.data?.hasKey;
+  let s = await stored(page);
+  if (!hasKey) console.log("⏭  채용공고·자격사항: 공공데이터포털 키(.env.local)가 없어 건너뜀");
+  if (hasKey) {
   // 2) 채용공고: 펼치면 카드, 전체 기준 마감 임박순
   await expand(page, "jobs");
   await cards(page, "jobs").first().waitFor({ timeout: 60_000 }).catch(() => {});
@@ -92,28 +105,26 @@ async function main() {
   await page.waitForTimeout(700);
   check("화살표로 다음 페이지", (await page.locator("#jobs [aria-current=true]").getAttribute("aria-label")) === "2페이지");
 
-  // 공고 담기 → 달력 + 연간 계획 목표, 다시 누르면 빼기
+  // 공고 담기 → 담을 항목에만 들어가고 달력에는 아직 없음, 다시 누르면 빠짐
   const firstJob = cards(page, "jobs").first();
-  await firstJob.getByRole("button", { name: /달력에 담기$/ }).click();
-  await page.waitForTimeout(600);
-  let s = await stored(page);
-  check("공고 담기 → 달력 + 연간 계획 목표", s.events.some((e) => e.source === "job") && allTargets(s).some((t) => t.source === "job"), allTargets(s).map((t) => t.text).join(", "));
-  await firstJob.getByRole("button", { name: /달력에서 빼기$/ }).click();
-  await page.waitForTimeout(600);
+  await firstJob.getByRole("button", { name: / 담기$/ }).click();
+  await page.waitForTimeout(300);
   s = await stored(page);
-  check("다시 누르면 달력·목표에서 빠짐", !s.events.some((e) => e.source === "job") && !allTargets(s).some((t) => t.source === "job"));
+  const jobKeys = (await cartKeys(page)).filter((k) => k.startsWith("job:"));
+  check("공고 담기 → 담을 항목(달력에는 아직 없음)", jobKeys.length === 1 && !s.events.some((e) => e.source === "job"), jobKeys.join(","));
+  await firstJob.getByRole("button", { name: /선택 해제$/ }).click();
+  await page.waitForTimeout(300);
+  check("다시 누르면 담을 항목에서 빠짐", (await cartKeys(page)).length === 0);
 
-  // 카드 아무 곳(제목)이나 눌러도 담기·빼기
+  // 카드 아무 곳(제목)이나 눌러도 선택·해제
   await firstJob.locator("h3").click();
-  await page.waitForTimeout(600);
-  const pressedAfterCardClick = await firstJob.getByRole("button", { name: /달력에서 빼기$/ }).getAttribute("aria-pressed");
-  s = await stored(page);
-  const jobEvents = s.events.filter((e) => e.source === "job");
-  check("카드를 누르면 공고 일정 모두 담기", pressedAfterCardClick === "true" && jobEvents.length >= 1, jobEvents.map((e) => `${e.start} ${e.title.replace(/^\[채용\] /, "")}`).join(" | "));
+  await page.waitForTimeout(300);
+  check("카드를 누르면 선택", (await firstJob.getByRole("button", { name: /선택 해제$/ }).getAttribute("aria-pressed")) === "true" && (await cartKeys(page)).length === 1);
   await firstJob.locator("h3").click();
-  await page.waitForTimeout(600);
-  s = await stored(page);
-  check("카드를 다시 누르면 모두 빠짐", !s.events.some((e) => e.source === "job") && !allTargets(s).some((t) => t.source === "job"));
+  await page.waitForTimeout(300);
+  check("카드를 다시 누르면 해제", (await cartKeys(page)).length === 0);
+  await firstJob.locator("h3").click(); // 아래에서 한 번에 내 공간에 담는다
+  await page.waitForTimeout(300);
 
   // 공고 상세 → 첨부문서
   await firstJob.getByRole("button", { name: /상세보기$/ }).click();
@@ -196,19 +207,19 @@ async function main() {
   const linuxCards = await page.locator("#qnet [role=listitem] h3", { hasText: "리눅스마스터 1급" }).count();
   check("리눅스마스터 검색 → 관심 종목 + 회차 카드", !!s.savedQnetFilters?.jm?.some((j) => j.jmCd === "cert:linux-1") && linuxCards > 0, `${linuxCards}장`);
 
-  // 관심 종목(태그)을 지워도 달력에 담은 회차 카드는 남고, 담지 않은 회차는 사라진다
+  // 관심 종목(태그)을 지워도 담을 항목에 있는 회차 카드는 남고, 빼면 사라진다
   const linuxCard = page.locator("#qnet [role=listitem]", { has: page.locator("h3", { hasText: "리눅스마스터 1급" }) }).first();
-  await linuxCard.getByRole("button", { name: /달력에 담기$/ }).click();
+  await linuxCard.getByRole("button", { name: / 담기$/ }).click();
   await page.waitForTimeout(600);
   await page.locator('#qnet [aria-label="리눅스마스터 1급 관심 종목에서 삭제"]').click();
   await page.waitForTimeout(1500);
   const linuxLeft = page.locator("#qnet [role=listitem]", { has: page.locator("h3", { hasText: "리눅스마스터 1급" }) });
   const leftCount = await linuxLeft.count();
-  const leftAdded = leftCount ? await linuxLeft.first().getByRole("button", { name: /달력에서 빼기$/ }).count() : 0;
-  check("태그를 지워도 담은 회차 카드는 남음", leftCount === 1 && leftAdded === 1, `${linuxCards}장 → ${leftCount}장`);
-  await linuxLeft.first().getByRole("button", { name: /달력에서 빼기$/ }).click();
+  const leftSelected = leftCount ? await linuxLeft.first().getByRole("button", { name: /선택 해제$/ }).count() : 0;
+  check("태그를 지워도 담을 항목의 회차 카드는 남음", leftCount === 1 && leftSelected === 1, `${linuxCards}장 → ${leftCount}장`);
+  await linuxLeft.first().getByRole("button", { name: /선택 해제$/ }).click();
   await page.waitForTimeout(1500);
-  check("달력에서 빼면 그 카드도 사라짐", (await linuxLeft.count()) === 0);
+  check("담을 항목에서 빼면 그 카드도 사라짐", (await linuxLeft.count()) === 0);
 
   // 자동 수집이 안 되는 시험(컴활): 안내 + 공식 사이트 링크가 새 탭으로 열림 (검색어가 지워지지 않아야 함)
   await combo.fill("컴퓨터활용");
@@ -224,30 +235,22 @@ async function main() {
   await page.keyboard.press("Escape");
 
   const qnetCard = cards(page, "qnet").first();
-  await qnetCard.getByRole("button", { name: /달력에 담기$/ }).click();
-  await page.waitForTimeout(600);
-  s = await stored(page);
-  const qTargets = allTargets(s).filter((t) => t.source === "qnet");
-  check("자격 회차 담기 → 시험 달에 목표(필기·실기)", s.events.some((e) => e.source === "qnet") && qTargets.length >= 1, qTargets.map((t) => `${t.date.slice(0, 7)} ${t.text}`).join(", "));
-  await qnetCard.getByRole("button", { name: /달력에서 빼기$/ }).click();
-  await page.waitForTimeout(600);
-  s = await stored(page);
-  check("자격 회차 빼기 → 목표도 삭제", !s.events.some((e) => e.source === "qnet") && !allTargets(s).some((t) => t.source === "qnet"));
+  await qnetCard.getByRole("button", { name: / 담기$/ }).click();
+  await page.waitForTimeout(300);
+  check("자격 회차 담기 → 담을 항목", (await cartKeys(page)).some((k) => k.startsWith("qnet:")));
+
+  }
 
   // 4) 토익: 다가오는 시험 카드, 담기 → 목표
   await expand(page, "toeic");
   await cards(page, "toeic").first().waitFor({ timeout: 60_000 }).catch(() => {});
   const toeicCount = await cards(page, "toeic").count();
   check("토익 다가오는 시험 카드", toeicCount > 0, `${toeicCount}장`);
-  await cards(page, "toeic").first().getByRole("button", { name: /달력에 담기$/ }).click();
-  await page.waitForTimeout(600);
-  s = await stored(page);
-  const toeicEvents = s.events.filter((e) => e.source === "toeic");
-  const toeicTarget = allTargets(s).find((t) => t.source === "toeic");
-  check("토익 담기 → 접수·시험·발표 + 목표", toeicEvents.length >= 2 && !!toeicTarget, `${toeicEvents.length}개, 목표 ${toeicTarget?.date} ${toeicTarget?.text}`);
-  check("담긴 카드는 '담김' 표시", (await cards(page, "toeic").first().getByRole("button", { name: /달력에서 빼기$/ }).getAttribute("aria-pressed")) === "true");
+  await cards(page, "toeic").first().getByRole("button", { name: / 담기$/ }).click();
+  await page.waitForTimeout(300);
+  check("토익 담기 → 선택됨", (await cards(page, "toeic").first().getByRole("button", { name: /선택 해제$/ }).getAttribute("aria-pressed")) === "true");
 
-  // 어학자격: TEPS를 켜면 TEPS 회차 카드, 담은 뒤 끄면 담은 카드만 남고, 달력에서 빼면 사라짐
+  // 어학자격: TEPS를 켜면 TEPS 회차 카드, 고른 뒤 끄면 고른 카드만 남고, 빼면 사라짐
   const tepsChip = page.locator("#toeic").getByRole("button", { name: "TEPS", exact: true });
   await tepsChip.click();
   const tepsCards = page.locator("#toeic [role=listitem]", { has: page.locator("h3", { hasText: /TEPS$/ }) });
@@ -256,18 +259,44 @@ async function main() {
   await page.waitForTimeout(800); // 저장은 300ms 뒤에 (debounce)
   s = await stored(page);
   check("어학시험 선택(TEPS) → 회차 카드 + 저장", tepsCount > 0 && !!s.savedLangTests?.includes("teps"), `${tepsCount}장`);
-  await tepsCards.first().getByRole("button", { name: /달력에 담기$/ }).click();
-  await page.waitForTimeout(600);
-  s = await stored(page);
-  const tepsEvents = s.events.filter((e) => e.sourceKey?.startsWith("lang:teps:"));
-  check("TEPS 담기 → [TEPS] 일정 + 목표", tepsEvents.length >= 2 && tepsEvents.every((e) => e.title.startsWith("[TEPS]")) && allTargets(s).some((t) => t.text.startsWith("TEPS")), tepsEvents.map((e) => e.title).join(" | "));
+  await tepsCards.first().getByRole("button", { name: / 담기$/ }).click();
+  await page.waitForTimeout(300);
   await tepsChip.click();
   await page.waitForTimeout(800);
-  check("TEPS를 꺼도 담은 회차 카드는 남음", (await tepsCards.count()) === 1, `${tepsCount}장 → ${await tepsCards.count()}장`);
-  await tepsCards.first().getByRole("button", { name: /달력에서 빼기$/ }).click();
+  check("TEPS를 꺼도 고른 회차 카드는 남음", (await tepsCards.count()) === 1, `${tepsCount}장 → ${await tepsCards.count()}장`);
+  await tepsCards.first().getByRole("button", { name: /선택 해제$/ }).click();
   await page.waitForTimeout(800);
-  check("달력에서 빼면 TEPS 카드도 사라짐", (await tepsCards.count()) === 0);
+  check("담을 항목에서 빼면 TEPS 카드도 사라짐", (await tepsCards.count()) === 0);
   check("자동 수집 안 되는 어학시험 안내(TOEFL·OPIc·G-TELP)", (await page.locator("#toeic").getByText(/TOEFL|OPIc|G-TELP/).count()) >= 3);
+
+  // 담을 항목 → [내 공간에 담기 →] (로그인 기능 미설정이면 이 브라우저에 저장) → /my
+  const picked = await cartKeys(page);
+  const cartText = (await page.locator("#cart").textContent()) ?? "";
+  check("담을 항목 막대에 고른 개수 표시", picked.length >= 1 && cartText.includes(`${picked.length}개`), picked.join(", "));
+  await page.locator("#cart").getByRole("button", { name: "내 공간에 담기 →" }).click();
+  await page.waitForURL(/\/my$/, { timeout: 30_000 });
+  await page.waitForTimeout(800);
+  s = await stored(page);
+  const toeicEvents = s.events.filter((e) => e.source === "toeic");
+  check("내 공간에 담기 → 토익 접수·시험·발표 + 목표", toeicEvents.length >= 2 && !!allTargets(s).find((t) => t.source === "toeic"), `${toeicEvents.length}개`);
+  if (picked.some((k) => k.startsWith("job:"))) check("내 공간에 담기 → 공고 일정 + 목표", s.events.some((e) => e.source === "job") && allTargets(s).some((t) => t.source === "job"));
+  if (picked.some((k) => k.startsWith("qnet:"))) {
+    const qTargets = allTargets(s).filter((t) => t.source === "qnet");
+    check("내 공간에 담기 → 자격 회차 + 시험 달 목표", s.events.some((e) => e.source === "qnet") && qTargets.length >= 1, qTargets.map((t) => `${t.date.slice(0, 7)} ${t.text}`).join(", "));
+  }
+  check("담은 뒤 담을 항목 비움", (await cartKeys(page)).length === 0);
+  const myIds = await page.locator("main section[id]").evaluateAll((els) => els.map((e) => e.id));
+  check("내 공간: 달력 | 이번 달 계획 → 일정 추가 → 데이터 관리", JSON.stringify(myIds) === JSON.stringify(["calendar", "this-month", "add-event", "data"]), myIds.join(","));
+  const calBox = await page.locator("#calendar").boundingBox();
+  const planBox = await page.locator("#this-month").boundingBox();
+  check("달력은 왼쪽, 이번 달 계획은 오른쪽", !!calBox && !!planBox && calBox.x < planBox.x && Math.abs(calBox.y - planBox.y) < 5);
+
+  // 메인으로 돌아가면 담은 카드는 '내 공간에 담김'
+  await page.getByRole("link", { name: "어학자격" }).click();
+  await page.waitForURL((u) => u.pathname === "/", { timeout: 30_000 });
+  await expand(page, "toeic");
+  await cards(page, "toeic").first().waitFor({ timeout: 60_000 }).catch(() => {});
+  check("담은 카드는 '내 공간에 담김'", (await cards(page, "toeic").first().getByRole("button", { name: /내 공간에 담김$/ }).count()) === 1);
 
   // 5) 새로고침 후 유지
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -275,9 +304,28 @@ async function main() {
   const persisted = await stored(page);
   check("새로고침 후에도 유지", persisted.events.filter((e) => e.source === "toeic").length === toeicEvents.length && !!allTargets(persisted).find((t) => t.source === "toeic"), `${persisted.events.length}개`);
 
-  // 6) 섹션별 추가 검사 (달력·일정 추가·연간 계획)
+  // 6) 내 공간 검사 (계정 메뉴로 이동 → 달력·일정 추가·이번 달/연간 계획). 끝나면 메인으로 돌아온다
+  await page.getByRole("button", { name: /^(계정 메뉴|내 계정)/ }).click();
+  await page.getByRole("menuitem", { name: "내 공간" }).click();
+  await page.waitForURL(/\/my$/, { timeout: 30_000 });
+  await page.getByRole("heading", { name: "내 공간", level: 1 }).waitFor({ timeout: 30_000 });
+  const accountText = (await page.locator("main").textContent()) ?? "";
+  check("내 공간: 로그인 기능 미설정 안내", /로그인 기능이 아직 설정되지 않아/.test(accountText));
   const extra = await import("./e2e-extra").catch(() => null);
   if (extra?.run) await extra.run(page, check);
+  // 6-1) 이용약관·개인정보처리방침: 로그인 없이 열리고(Google 브랜딩에 넣는 주소), 메인 바닥글에서 링크한다
+  for (const [path, title] of [["/privacy", "개인정보처리방침"], ["/terms", "이용약관"]] as const) {
+    const res = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+    const h1 = await page.getByRole("heading", { level: 1 }).textContent();
+    check(`${title} 페이지 (${path})`, res?.status() === 200 && h1 === title && (await page.getByText("시행일").count()) > 0, `${res?.status()} ${h1}`);
+  }
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
+  await page.locator("#jobs-header").waitFor();
+  const legalNav = page.getByRole("navigation", { name: "약관 및 정책" });
+  check(
+    "메인 바닥글에 이용약관·개인정보처리방침 링크",
+    (await legalNav.getByRole("link", { name: "개인정보처리방침" }).getAttribute("href")) === "/privacy" && (await legalNav.getByRole("link", { name: "이용약관" }).getAttribute("href")) === "/terms",
+  );
 
   // 7) 라이트/다크: 상단 스위치로 바꾸면 html 클래스가 바뀌고 새로고침 후에도 유지, 운영체제와 같은 쪽으로 돌리면 "system"
   const themeSwitch = page.getByRole("switch", { name: "다크 모드" });
@@ -310,7 +358,9 @@ async function main() {
     console.log(`스크린샷: ${SHOT_DIR}`);
   }
 
-  check("콘솔 오류·하이드레이션 경고 없음", consoleProblems.length === 0, consoleProblems.join(" | ").slice(0, 500));
+  // 키가 없으면 채용공고·Q-net API가 500을 주는 것은 예상된 결과이므로 제외
+  const problems = hasKey ? consoleProblems : consoleProblems.filter((p) => !/status of 500/.test(p));
+  check("콘솔 오류·하이드레이션 경고 없음", problems.length === 0, problems.join(" | ").slice(0, 500));
   await browser.close();
 
   const failed = results.filter((r) => !r.ok).length;

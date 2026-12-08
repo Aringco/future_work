@@ -2,6 +2,7 @@ import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Providers } from "@/components/Providers";
 import { ThemeRegistry } from "@/components/ThemeRegistry";
 import "./globals.css";
 
@@ -54,7 +55,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <InitColorSchemeScript attribute="class" defaultMode="system" />
         <AppRouterCacheProvider>
-          <ThemeRegistry>{children}</ThemeRegistry>
+          <ThemeRegistry>
+            <Providers>{children}</Providers>
+          </ThemeRegistry>
         </AppRouterCacheProvider>
       </body>
     </html>

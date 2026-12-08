@@ -76,7 +76,7 @@ export function CalendarSection({ events, loaded, onEdit, onDelete, onPickDate, 
     });
 
   return (
-    <Section id="calendar" index={4} title="내 시험 일정 달력" description="위에서 담은 시험 일정과 직접 추가한 일정 · 날짜를 누르면 그 날짜로 일정을 추가합니다">
+    <Section id="calendar" title="내 시험 일정 달력" description="내 공간에 담은 일정과 직접 추가한 일정 · 날짜를 누르면 아래 일정 추가에 그 날짜가 들어갑니다">
       <Stack direction="row" useFlexGap sx={{ mb: 1.5, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
         <Box component="fieldset" sx={{ position: "relative", border: 0, m: 0, p: 0, display: "flex", flexWrap: "wrap", columnGap: 1.5 }}>
           <Box component="legend" sx={srOnly}>

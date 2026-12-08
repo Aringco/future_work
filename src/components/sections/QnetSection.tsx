@@ -26,12 +26,12 @@ import { CERT_FAVORITE_PREFIX, CERT_ITEMS } from "@/config/certs";
 import { kindLabel } from "@/lib/exam-kinds";
 import type { ExamDateKind, ExamSchedule, QnetItem } from "@/types/exam";
 import type { QnetFavorite } from "@/types/user-data";
-import { ExamDetailModal, nextRelevantDate, orderSchedules, rangeLine, StatusBadge, toggleExam, type ExamCalendarBridge } from "./exam-shared";
+import { ExamDetailModal, nextRelevantDate, orderSchedules, rangeLine, StatusBadge, type ExamPickBridge } from "./exam-shared";
 
 const QNET_HOME = "https://www.q-net.or.kr";
 
 export interface QnetSectionProps {
-  bridge?: ExamCalendarBridge;
+  bridge?: ExamPickBridge;
   onToast?: (msg: string) => void;
   /** 관심 종목 (검색해서 추가한 목록) */
   favorites: QnetFavorite[];
@@ -90,8 +90,8 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
   const [detail, setDetail] = useState<ExamSchedule | null>(null);
   const itemsApi = useApi<QnetItem[]>("/api/qnet/items");
   const options = useMemo(() => [...CERT_OPTIONS, ...(itemsApi.data ?? [])], [itemsApi.data]);
-  // 불러올 종목 = 관심 종목 + 달력에 담긴 회차의 종목 (관심 종목에서 빼도 담은 회차 카드는 남긴다)
-  const added = bridge?.addedScheduleKeys;
+  // 불러올 종목 = 관심 종목 + 내 공간에 담았거나 담을 항목에 있는 회차의 종목 (관심 종목에서 빼도 그 카드는 남긴다)
+  const added = bridge?.keepKeys;
   const favCodes = useMemo(() => new Set(favorites.map((f) => f.jmCd)), [favorites]);
   const { qnetCodes, certIds } = useMemo(() => {
     const codes = new Set(favCodes);
@@ -272,8 +272,15 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
                   dimmed={past}
                   badges={<StatusBadge schedule={s} today={today} />}
                   lines={scheduleLines(s, today)}
-                  added={bridge ? bridge.addedKinds(s.key).size > 0 : undefined}
-                  onToggle={bridge ? () => onToast?.(toggleExam(bridge, s)) : undefined}
+                  pick={bridge ? bridge.stateOf(s.key) : undefined}
+                  onToggle={
+                    bridge
+                      ? () => {
+                          const msg = bridge.toggle(s);
+                          if (msg) onToast?.(msg);
+                        }
+                      : undefined
+                  }
                   onDetail={() => setDetail(s)}
                 />
               );

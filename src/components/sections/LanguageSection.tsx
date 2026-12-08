@@ -21,10 +21,10 @@ import { useApi } from "@/hooks/useApi";
 import { daysUntil, dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
 import { kindLabel } from "@/lib/exam-kinds";
 import type { ExamSchedule, LangTestId } from "@/types/exam";
-import { ExamDetailModal, rangeLine, StatusBadge, toggleExam, type ExamCalendarBridge } from "./exam-shared";
+import { ExamDetailModal, rangeLine, StatusBadge, type ExamPickBridge } from "./exam-shared";
 
 export interface LanguageSectionProps {
-  bridge?: ExamCalendarBridge;
+  bridge?: ExamPickBridge;
   onToast?: (msg: string) => void;
   /** 켜 둔 시험 (저장값). undefined면 기본값 */
   selected?: string[];
@@ -53,9 +53,9 @@ function LanguageBody({ bridge, onToast, selected: saved, onSelectedChange }: La
   const [detail, setDetail] = useState<ExamSchedule | null>(null);
   const today = todayKST();
   const selected = useMemo(() => new Set((saved ?? DEFAULT_LANG_TESTS).filter((id) => !!langTestById(id))), [saved]);
-  const added = bridge?.addedScheduleKeys;
+  const added = bridge?.keepKeys;
 
-  // 불러올 시험 = 켜 둔 시험 + 달력에 담은 회차의 시험 (꺼도 담은 회차 카드는 남긴다)
+  // 불러올 시험 = 켜 둔 시험 + 내 공간에 담았거나 담을 항목에 있는 회차의 시험 (꺼도 그 카드는 남긴다)
   const fetchIds = useMemo(() => {
     const ids = new Set<string>(selected);
     for (const k of added ?? []) {
@@ -170,8 +170,15 @@ function LanguageBody({ bridge, onToast, selected: saved, onSelectedChange }: La
                     rangeLine(s.source === "toeic" ? "특별추가" : kindLabel(s, "additionalRegistration"), s.dates.additionalRegistration, today),
                     rangeLine("성적 발표", s.dates.scoreRelease, today),
                   ]}
-                  added={bridge ? bridge.addedKinds(s.key).size > 0 : undefined}
-                  onToggle={bridge ? () => onToast?.(toggleExam(bridge, s)) : undefined}
+                  pick={bridge ? bridge.stateOf(s.key) : undefined}
+                  onToggle={
+                    bridge
+                      ? () => {
+                          const msg = bridge.toggle(s);
+                          if (msg) onToast?.(msg);
+                        }
+                      : undefined
+                  }
                   onDetail={() => setDetail(s)}
                 />
               );

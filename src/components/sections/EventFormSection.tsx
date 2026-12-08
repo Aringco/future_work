@@ -86,7 +86,7 @@ export function EventFormSection({ editing, prefill, onSave, onCancelEdit }: Eve
   const dateLabel = { inputLabel: { shrink: true } } as const;
 
   return (
-    <Section id="add-event" index={5} title={editing ? "일정 수정" : "일정 추가"} description={editing ? undefined : "시험 준비, 스터디, 개인 일정 등을 달력에 추가합니다"}>
+    <Section id="add-event" title={editing ? "일정 수정" : "일정 추가"} description={editing ? undefined : "시험 준비, 스터디, 개인 일정 등을 달력에 추가합니다"}>
       <Box component="form" onSubmit={submit} noValidate sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
         {editing && (
           <Alert severity="info" icon={false} role="note" sx={{ ...FULL, bgcolor: "var(--app-brand-soft)", color: "var(--app-brand-text)", py: 0 }}>

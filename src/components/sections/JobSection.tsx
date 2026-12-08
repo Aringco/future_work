@@ -21,6 +21,7 @@ import { Modal } from "@/components/ui/Modal";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import { EDUCATION, HIRE_TYPES, NCS, RECRUIT_TYPES, REGIONS, USER_DEFAULT_FILTERS } from "@/config/job-filters";
 import { useApi } from "@/hooks/useApi";
+import type { PickState } from "@/lib/cart";
 import { daysUntil, dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
 import { filtersFromLocation, filtersToQuery } from "@/lib/job-query";
 import { jobScheduleItems } from "@/lib/job-schedule";
@@ -45,9 +46,11 @@ export interface JobSectionProps {
   /** 이미 본 공고 id (NEW 배지 판정). 사용자 저장소가 준비되기 전에는 undefined */
   seenIds?: ReadonlySet<string>;
   onSeen?: (ids: string[]) => void;
-  /** 마감일 담기/빼기. 저장소 준비 전에는 undefined */
-  onToggleDeadline?: (job: JobPosting) => void;
-  isDeadlineAdded?: (jobId: string) => boolean;
+  /** 공고 담기/빼기 (담을 항목). 알림 문구를 돌려준다. 준비 전에는 undefined */
+  onPick?: (job: JobPosting) => string | null;
+  /** 공고의 담기 상태 */
+  pickState?: (jobId: string) => PickState;
+  onToast?: (msg: string) => void;
 }
 
 export function JobSection(props: JobSectionProps) {
@@ -61,7 +64,12 @@ export function JobSection(props: JobSectionProps) {
 /** 카드 목록은 항상 진행 중 공고, 전체 기준 마감 임박순 (서버에서 정렬) */
 const FIXED = { ongoingOnly: true, page: 1, sort: "deadline" } as const;
 
-function JobBody({ seenIds, onSeen, onToggleDeadline, isDeadlineAdded }: JobSectionProps) {
+function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProps) {
+  const pickOf = (job: JobPosting | null): PickState | undefined => (job && onPick && pickState && job.deadline ? pickState(job.id) : undefined);
+  const toggle = (job: JobPosting) => {
+    const msg = onPick?.(job);
+    if (msg) onToast?.(msg);
+  };
   const [filters, setFilters] = useState<JobFilters>(USER_DEFAULT_FILTERS);
   const [ready, setReady] = useState(false);
   const [keywordDraft, setKeywordDraft] = useState("");
@@ -216,8 +224,8 @@ function JobBody({ seenIds, onSeen, onToggleDeadline, isDeadlineAdded }: JobSect
                     { label: "인원", value: job.headcount ? `${job.headcount}명` : "–" },
                     { label: "학력", value: job.education.join(", ") || "–" },
                   ]}
-                  added={onToggleDeadline && job.deadline ? (isDeadlineAdded?.(job.id) ?? false) : undefined}
-                  onToggle={onToggleDeadline && job.deadline ? () => onToggleDeadline(job) : undefined}
+                  pick={pickOf(job)}
+                  onToggle={pickOf(job) !== undefined ? () => toggle(job) : undefined}
                   onDetail={() => setDetail(job)}
                 />
               );
@@ -230,8 +238,8 @@ function JobBody({ seenIds, onSeen, onToggleDeadline, isDeadlineAdded }: JobSect
         job={detail}
         today={today}
         onClose={() => setDetail(null)}
-        added={detail && onToggleDeadline && detail.deadline ? (isDeadlineAdded?.(detail.id) ?? false) : undefined}
-        onToggle={detail && onToggleDeadline && detail.deadline ? () => onToggleDeadline(detail) : undefined}
+        pick={pickOf(detail)}
+        onToggle={detail && pickOf(detail) !== undefined ? () => toggle(detail) : undefined}
       />
     </>
   );
@@ -241,13 +249,13 @@ function JobDetailModal({
   job,
   today,
   onClose,
-  added,
+  pick,
   onToggle,
 }: {
   job: JobPosting | null;
   today: string;
   onClose: () => void;
-  added?: boolean;
+  pick?: PickState;
   onToggle?: () => void;
 }) {
   const schedule = useMemo(() => (job ? jobScheduleItems(job) : []), [job]);
@@ -266,12 +274,12 @@ function JobDetailModal({
       maxWidth={preview ? "xl" : "sm"}
       footer={
         <>
-          {added !== undefined && onToggle && (
-            <Button variant={added ? "secondary" : "primary"} onClick={onToggle} aria-pressed={added}>
-              {added ? "달력에서 빼기" : `일정 ${schedule.length}개 달력에 담기`}
+          {pick !== undefined && onToggle && (
+            <Button variant={pick === "none" ? "primary" : "secondary"} onClick={onToggle} aria-pressed={pick === "saved" ? undefined : pick === "selected"} disabled={pick === "saved"}>
+              {pick === "saved" ? "내 공간에 담김" : pick === "selected" ? "선택 해제" : `담기 (일정 ${schedule.length}개)`}
             </Button>
           )}
-          <Button variant={added === undefined ? "primary" : "secondary"} onClick={onClose}>
+          <Button variant={pick === undefined ? "primary" : "secondary"} onClick={onClose}>
             닫기
           </Button>
         </>
@@ -319,7 +327,7 @@ function JobDetailModal({
             {schedule.length > 0 && (
               <Box>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  채용 일정 {added && <Badge tone="brand">달력에 담김</Badge>}
+                  채용 일정 {pick === "saved" ? <Badge tone="green">내 공간에 담김</Badge> : pick === "selected" ? <Badge tone="brand">선택됨</Badge> : null}
                 </Typography>
                 <Box
                   component="ul"

@@ -20,3 +20,12 @@ services:
       # 공공데이터포털 일반 인증키(Decoding). 잡알리오·Q-net 공통
       - key: DATA_GO_KR_SERVICE_KEY
         sync: false
+      # Google 로그인·계정 동기화 (docs/supabase-setup.md). 비우면 로그인 기능 없이 동작
+      # 빌드 때 코드에 들어가는 값이므로 바꾼 뒤에는 다시 배포한다
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      # 운영자 연락 이메일 (/privacy, /terms에 표시). 빌드 때 페이지에 들어가므로 바꾼 뒤 다시 배포한다
+      - key: CONTACT_EMAIL
+        sync: false

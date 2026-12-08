@@ -36,18 +36,134 @@ export interface YearPlanSectionProps {
   loaded: boolean;
   setPlan: (month: string, plan: MonthlyPlan) => void;
   onFocusMonth: (firstDay: string) => void;
-  importData: (incoming: UserData, mode: "merge" | "replace") => void;
-  onToast: (msg: string, tone?: "info" | "error") => void;
+  /** 이 달(YYYY-MM)은 다른 곳(이번 달 계획)에서 편집하므로 자리만 표시 */
+  hideMonth?: string;
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const GRID = { display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" } } as const;
 
-export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importData, onToast }: YearPlanSectionProps) {
+/** 연간 월별 계획 (12개월) */
+export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, hideMonth }: YearPlanSectionProps) {
   const today = todayKST();
   const thisYear = Number(today.slice(0, 4));
   const thisMonth = today.slice(0, 7);
   const [year, setYear] = useState(thisYear);
+
+  return (
+    <Section
+      id="year-plan"
+      title="연간 월별 계획"
+      description="내 공간에 담은 시험·채용 일정이 해당 달의 목표로 자동으로 들어갑니다 · 할 일과 진행률 · 입력하면 자동 저장"
+      actions={
+        <Stack direction="row" role="group" aria-label="연도 선택" sx={{ alignItems: "center" }}>
+          <IconButton size="small" aria-label="이전 연도" onClick={() => setYear((y) => y - 1)} disabled={year <= thisYear - 1}>
+            <ChevronLeftIcon />
+          </IconButton>
+          <Typography aria-live="polite" sx={{ minWidth: 72, textAlign: "center", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+            {year}년
+          </Typography>
+          <IconButton size="small" aria-label="다음 연도" onClick={() => setYear((y) => y + 1)} disabled={year >= thisYear + 1}>
+            <ChevronRightIcon />
+          </IconButton>
+        </Stack>
+      }
+    >
+      {!loaded ? (
+        <Box sx={GRID}>
+          {MONTHS.map((m) => (
+            <Skeleton key={m} variant="rounded" height={224} />
+          ))}
+        </Box>
+      ) : (
+        <Box sx={GRID}>
+          {MONTHS.map((m) => {
+            const key = monthKeyOf(year, m);
+            if (key === hideMonth) {
+              return (
+                <Paper key={key} variant="outlined" sx={{ p: 2, borderRadius: 2, borderStyle: "dashed", borderColor: "primary.main", display: "flex", flexDirection: "column", justifyContent: "center", gap: 0.5, minHeight: 120 }}>
+                  <Typography sx={{ fontWeight: 700 }}>{m}월 · 이번 달</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    위의 <b>이번 달 계획</b>에서 편집합니다.
+                  </Typography>
+                </Paper>
+              );
+            }
+            return (
+              <MonthCard
+                key={key}
+                month={m}
+                monthKey={key}
+                isCurrent={key === thisMonth}
+                isPast={key < thisMonth}
+                plan={data.plans[key] ?? emptyPlan()}
+                events={data.events}
+                onChange={(p) => setPlan(key, p)}
+                onFocusMonth={() => onFocusMonth(`${key}-01`)}
+                onFocusDate={onFocusMonth}
+              />
+            );
+          })}
+        </Box>
+      )}
+    </Section>
+  );
+}
+
+export interface ThisMonthPlanProps {
+  data: UserData;
+  loaded: boolean;
+  setPlan: (month: string, plan: MonthlyPlan) => void;
+  onFocusMonth: (firstDay: string) => void;
+  /** 연간 계획(전체 보기)이 펼쳐져 있는지 */
+  expanded: boolean;
+  onToggleExpanded: () => void;
+}
+
+/** 이번 달 계획만 (내 공간 오른쪽). [전체 보기]로 아래에 12개월 계획을 펼친다 */
+export function ThisMonthPlan({ data, loaded, setPlan, onFocusMonth, expanded, onToggleExpanded }: ThisMonthPlanProps) {
+  const today = todayKST();
+  const key = today.slice(0, 7);
+  const month = Number(key.slice(5, 7));
+  return (
+    <Section
+      id="this-month"
+      title={`이번 달 계획 (${month}월)`}
+      description="담은 일정은 목표(🚩)로 자동 표시 · 할 일과 진행률"
+      actions={
+        <Button size="sm" onClick={onToggleExpanded} aria-expanded={expanded} aria-controls="year-plan">
+          {expanded ? "전체 접기" : "전체 보기"}
+        </Button>
+      }
+    >
+      {!loaded ? (
+        <Skeleton variant="rounded" height={224} />
+      ) : (
+        <MonthCard
+          month={month}
+          monthKey={key}
+          isCurrent
+          isPast={false}
+          plan={data.plans[key] ?? emptyPlan()}
+          events={data.events}
+          onChange={(p) => setPlan(key, p)}
+          onFocusMonth={() => onFocusMonth(`${key}-01`)}
+          onFocusDate={onFocusMonth}
+        />
+      )}
+    </Section>
+  );
+}
+
+export interface BackupControlsProps {
+  data: UserData;
+  loaded: boolean;
+  importData: (incoming: UserData, mode: "merge" | "replace") => void;
+  onToast: (msg: string, tone?: "info" | "error") => void;
+}
+
+/** JSON 백업 내보내기·가져오기 (합치기/덮어쓰기) */
+export function BackupControls({ data, loaded, importData, onToast }: BackupControlsProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingImport, setPendingImport] = useState<UserData | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
@@ -57,7 +173,7 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importDat
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = backupFileName(today);
+    a.download = backupFileName(todayKST());
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     onToast("백업 파일을 내려받았습니다.");
@@ -87,65 +203,14 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importDat
   };
 
   return (
-    <Section
-      id="year-plan"
-      index={6}
-      title="연간 월별 계획"
-      description="위에서 담은 시험·채용 일정이 해당 달의 목표로 자동으로 들어갑니다 · 할 일과 진행률 · 입력하면 자동 저장"
-      actions={
-        <Stack direction="row" role="group" aria-label="연도 선택" sx={{ alignItems: "center" }}>
-          <IconButton size="small" aria-label="이전 연도" onClick={() => setYear((y) => y - 1)} disabled={year <= thisYear - 1}>
-            <ChevronLeftIcon />
-          </IconButton>
-          <Typography aria-live="polite" sx={{ minWidth: 72, textAlign: "center", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-            {year}년
-          </Typography>
-          <IconButton size="small" aria-label="다음 연도" onClick={() => setYear((y) => y + 1)} disabled={year >= thisYear + 1}>
-            <ChevronRightIcon />
-          </IconButton>
-        </Stack>
-      }
-    >
-      {!loaded ? (
-        <Box sx={GRID}>
-          {MONTHS.map((m) => (
-            <Skeleton key={m} variant="rounded" height={224} />
-          ))}
-        </Box>
-      ) : (
-        <Box sx={GRID}>
-          {MONTHS.map((m) => {
-            const key = monthKeyOf(year, m);
-            return (
-              <MonthCard
-                key={key}
-                month={m}
-                monthKey={key}
-                isCurrent={key === thisMonth}
-                isPast={key < thisMonth}
-                plan={data.plans[key] ?? emptyPlan()}
-                events={data.events}
-                onChange={(p) => setPlan(key, p)}
-                onFocusMonth={() => onFocusMonth(`${key}-01`)}
-                onFocusDate={onFocusMonth}
-              />
-            );
-          })}
-        </Box>
-      )}
-
-      <Stack direction="row" useFlexGap sx={{ mt: 3, pt: 2, borderTop: 1, borderColor: "var(--app-border-soft)", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ mr: "auto" }}>
-          일정·계획은 이 브라우저에만 저장됩니다. 다른 기기로 옮기거나 백업하려면 JSON 파일을 쓰세요.
-        </Typography>
-        <Button size="sm" onClick={exportJson} disabled={!loaded}>
-          JSON 내보내기
-        </Button>
-        <Button size="sm" onClick={() => fileRef.current?.click()} disabled={!loaded}>
-          JSON 가져오기
-        </Button>
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} aria-label="백업 파일 선택" />
-      </Stack>
+    <>
+      <Button onClick={exportJson} disabled={!loaded}>
+        JSON 내보내기
+      </Button>
+      <Button onClick={() => fileRef.current?.click()} disabled={!loaded}>
+        JSON 가져오기
+      </Button>
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} aria-label="백업 파일 선택" />
 
       <Modal
         open={!!pendingImport}
@@ -191,7 +256,7 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importDat
           </Stack>
         )}
       </Modal>
-    </Section>
+    </>
   );
 }
 
