@@ -3,6 +3,7 @@
  */
 import { z } from "zod";
 import { parseYmd, todayKST } from "@/lib/date";
+import { alioDownloadUrl, alioFileNo } from "@/lib/job-files";
 import type { JobAttachment, JobFilters, JobPosting, JobSort } from "@/types/job";
 
 const str = z.string().nullish();
@@ -115,7 +116,11 @@ export function parseJobalioFiles(body: string): JobAttachment[] {
     .map((f) => ({ name: (f.atchFileNm ?? "").trim(), url: httpUrl(f.url), sort: Number(f.sortNo ?? 0) }))
     .filter((f): f is { name: string; url: string; sort: number } => !!f.name && !!f.url)
     .sort((a, b) => a.sort - b.sort)
-    .map(({ name, url }) => ({ name, url, jobDescription: /직무\s*기술서|직무\s*설명/.test(name) }));
+    .map(({ name, url }) => {
+      const fileNo = alioFileNo(url);
+      // 원문 링크도 실제로 파일을 주는 주소로 바꿔 둔다 (opendata 주소는 다른 사이트 첫 화면으로 넘어감)
+      return { name, url: fileNo ? alioDownloadUrl(fileNo) : url, fileNo, jobDescription: /직무\s*기술서|직무\s*설명/.test(name) };
+    });
 }
 
 /** 내부 필터 → 잡알리오 요청변수. 복수값은 쉼표 join(OR). 근거: api-notes 2절 */

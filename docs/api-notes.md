@@ -81,7 +81,7 @@
 | `decimalDay` | 마감까지 남은 일수 (음수 = 지남). 서버 기준 값 | 참고용. D-day는 `todayKST()`로 직접 계산 |
 | `replmprYn` | `Y/N` 플래그 (의미 미확인. 활용가이드 확인 필요) | 사용 안 함 |
 | `aplyQlfcCn`, `prefCn`, `disqlfcRsn`, `scrnprcdrMthdExpln` | 지원자격, 우대, 결격사유, 전형절차 (긴 텍스트, `\r\n` 포함) | 상세 펼치기용 (선택) |
-| `files[]` | 첨부파일 (`atchFileNm`, `url` = `https://www.alio.go.kr/download/download.json?fileNo=…`, `sortNo`) | 공고 상세의 첨부문서 목록 (`/api/jobs/{sn}/files`, 이름에 "직무기술서"가 있으면 맨 위) |
+| `files[]` | 첨부파일 (`atchFileNm`, `url`, `sortNo`). `url`은 두 형식: `https://www.alio.go.kr/download/download.json?fileNo=N`(정상) 또는 `https://opendata.alio.go.kr/recruit/downloadAtchFile?recrutAtchFileNo=N`(대부분. **2026-12 현재 "청년 일자리 지원 서비스" 첫 화면으로 302 → 파일 아님**). 같은 N을 www 주소로 받으면 같은 파일이 온다(파일명 일치 확인) | 공고 상세의 첨부문서 목록·미리보기. 프록시 `/api/jobs/{sn}/files/{N}`이 www 주소로 받아 전달하며, 원본 Content-Disposition 파일명(UTF-8 바이트가 latin1로 옴)이 API 파일명과 다르면 거부 |
 | `steps[]` | 전형단계 | 사용 안 함 |
 
 - **잡알리오 웹 상세 URL** ✅: `https://job.alio.go.kr/recruitview.do?idx={recrutPblntSn}` (HTTP 200 확인). 제목 링크는 항상 이 주소를 쓰고, `srcUrl`(기관 원문)은 있을 때만 별도 링크로 보여준다. 진행 중 공고 200건 중 6건은 `srcUrl`이 없다.

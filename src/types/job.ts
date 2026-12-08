@@ -23,8 +23,10 @@ export type JobSort = "deadline" | "recent";
 /** 공고 첨부파일 (잡알리오 상세 API의 files[]) */
 export interface JobAttachment {
   name: string;
-  /** alio.go.kr 다운로드 주소 */
+  /** alio.go.kr 다운로드 주소 (원문 사이트에서 받기용) */
   url: string;
+  /** 우리 서버 프록시로 받을 수 있으면 원본 fileNo, 아니면 null */
+  fileNo: string | null;
   /** 파일명에 "직무기술서"가 들어 있으면 true */
   jobDescription: boolean;
 }

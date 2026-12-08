@@ -24,6 +24,9 @@
   --app-toast-info: #0f172a;
   --app-shadow: rgba(15, 23, 42, 0.04);
   --app-shadow-hover: rgba(15, 23, 42, 0.08);
+  --app-popup-bg: #ffffff;
+  --app-viewer-bg: #e9edf3;
+  --app-popup-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
   --app-sunday: #dc2626;
   --app-saturday: #2563eb;
 
@@ -63,6 +66,9 @@ html.dark {
   --app-toast-info: #334155;
   --app-shadow: rgba(0, 0, 0, 0.3);
   --app-shadow-hover: rgba(0, 0, 0, 0.45);
+  --app-popup-bg: #1a2540;
+  --app-viewer-bg: #070d18;
+  --app-popup-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   --app-sunday: #f87171;
   --app-saturday: #60a5fa;
 

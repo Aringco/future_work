@@ -61,6 +61,9 @@ export const theme = createTheme({
     MuiButton: { defaultProps: { disableElevation: true } },
     MuiTextField: { defaultProps: { size: "small" } },
     MuiPaper: { styleOverrides: { root: { backgroundImage: "none" }, outlined: { borderColor: "var(--app-border)" } } },
+    // 드롭다운·메뉴는 카드 위에 떠 있는 것이 보이도록 테두리와 한 단계 밝은 배경 (다크 모드에서 카드와 섞여 잘려 보이던 문제)
+    MuiAutocomplete: { styleOverrides: { paper: { marginTop: 4, border: "1px solid var(--app-border-strong)", backgroundColor: "var(--app-popup-bg)", boxShadow: "var(--app-popup-shadow)" } } },
+    MuiMenu: { styleOverrides: { paper: { border: "1px solid var(--app-border-strong)", backgroundColor: "var(--app-popup-bg)", boxShadow: "var(--app-popup-shadow)" } } },
     MuiTableCell: {
       styleOverrides: { root: { borderColor: "var(--app-border-soft)" }, head: { fontWeight: 600, color: "var(--app-text-muted)", backgroundColor: "var(--app-subtle)" } },
     },

@@ -1,6 +1,5 @@
 "use client";
 
-import AttachFileIcon from "@mui/icons-material/AttachFile";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import SearchIcon from "@mui/icons-material/Search";
 import Box from "@mui/material/Box";
@@ -15,7 +14,7 @@ import { AccordionSection } from "@/components/ui/AccordionSection";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CardCarousel } from "@/components/ui/CardCarousel";
-import { EmptyState, ErrorBox, SkeletonRows, Spinner } from "@/components/ui/Feedback";
+import { EmptyState, ErrorBox, SkeletonRows } from "@/components/ui/Feedback";
 import { InfoCard } from "@/components/ui/InfoCard";
 import { LastUpdated } from "@/components/ui/LastUpdated";
 import { Modal } from "@/components/ui/Modal";
@@ -25,6 +24,7 @@ import { useApi } from "@/hooks/useApi";
 import { daysUntil, dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
 import { filtersFromLocation, filtersToQuery } from "@/lib/job-query";
 import type { JobAttachment, JobFilters, JobListResult, JobPosting } from "@/types/job";
+import { AttachmentViewer, JobFiles } from "./JobAttachments";
 
 const URL_KEYS = ["q", "rgn", "hire", "se", "edu", "ncs", "ongoing", "page", "sort"];
 
@@ -88,7 +88,12 @@ function JobBody({ seenIds, onSeen, onToggleDeadline, isDeadlineAdded }: JobSect
   const update = (patch: Partial<JobFilters>) => setFilters((f) => ({ ...f, ...patch, ...FIXED }));
   const today = todayKST();
   const activeFilterCount = useMemo(
-    () => [filters.keyword, filters.recruitType].filter(Boolean).length + filters.regions.length + filters.hireTypes.length + filters.education.length + filters.ncs.length,
+    () =>
+      [filters.keyword, filters.recruitType].filter(Boolean).length +
+      filters.regions.length +
+      filters.hireTypes.length +
+      filters.education.length +
+      filters.ncs.length,
     [filters],
   );
 
@@ -225,48 +230,20 @@ function JobBody({ seenIds, onSeen, onToggleDeadline, isDeadlineAdded }: JobSect
   );
 }
 
-/** 첨부문서 (상세보기를 열 때 불러옴). 직무기술서를 맨 위에 강조 */
-function JobFiles({ jobId }: { jobId: string }) {
-  const { data, error, loading } = useApi<JobAttachment[]>(`/api/jobs/${encodeURIComponent(jobId)}/files`);
-  const files = data ? [...data].sort((a, b) => Number(b.jobDescription) - Number(a.jobDescription)) : [];
-  return (
-    <Box>
-      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-        첨부문서
-      </Typography>
-      {loading && !data ? (
-        <Spinner label="첨부문서를 불러오는 중" />
-      ) : error ? (
-        <Typography variant="body2" color="error">
-          첨부문서를 불러오지 못했습니다: {error}
-        </Typography>
-      ) : files.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
-          첨부문서가 없습니다.
-        </Typography>
-      ) : (
-        <Box component="ul" aria-label="첨부문서" sx={{ listStyle: "none", m: 0, p: 0, "& li + li": { mt: 0.5 } }}>
-          {files.map((f) => (
-            <Box component="li" key={f.url} sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
-              <AttachFileIcon sx={{ fontSize: 16, color: "text.secondary", flexShrink: 0 }} />
-              <Link href={f.url} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                {f.name}
-              </Link>
-              {f.jobDescription && <Badge tone="violet">직무기술서</Badge>}
-            </Box>
-          ))}
-        </Box>
-      )}
-    </Box>
-  );
-}
-
 function JobDetailModal({ job, today, onClose }: { job: JobPosting | null; today: string; onClose: () => void }) {
+  // 첨부문서를 누르면 모달이 넓어지고 오른쪽(모바일은 아래)에 미리보기가 열린다
+  const [preview, setPreview] = useState<JobAttachment | null>(null);
+  const [shownJob, setShownJob] = useState(job);
+  if (job !== shownJob) {
+    setShownJob(job);
+    setPreview(null);
+  }
   return (
     <Modal
       open={!!job}
       title="채용공고 상세"
       onClose={onClose}
+      maxWidth={preview ? "xl" : "sm"}
       footer={
         <Button variant="primary" onClick={onClose}>
           닫기
@@ -274,54 +251,96 @@ function JobDetailModal({ job, today, onClose }: { job: JobPosting | null; today
       }
     >
       {job && (
-        <Stack spacing={1.5} sx={{ fontSize: 14 }}>
-          <Box>
-            <Typography sx={{ fontWeight: 700 }}>{job.title}</Typography>
-            <Typography variant="body2" color="text.secondary">
-              {job.institution}
-              {job.deadline && ` · 마감 ${formatYmdKo(job.deadline)} (${dDayLabel(job.deadline, today)})`}
-            </Typography>
-          </Box>
-          <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: "5rem 1fr", rowGap: 0.75, "& dt": { color: "text.secondary" }, "& dd": { m: 0 } }}>
-            <dt>고용형태</dt>
-            <dd>{job.hireTypes.join(", ") || "–"}</dd>
-            <dt>채용구분</dt>
-            <dd>{job.recruitType || "–"}</dd>
-            <dt>지역</dt>
-            <dd>{job.regions.join(", ") || "–"}</dd>
-            <dt>학력</dt>
-            <dd>{job.education.join(", ") || "–"}</dd>
-            <dt>NCS</dt>
-            <dd>{job.ncs.join(", ") || "–"}</dd>
-            <dt>인원</dt>
-            <dd>{job.headcount ? `${job.headcount}명` : "–"}</dd>
-          </Box>
-          {[
-            ["지원자격", job.qualification],
-            ["우대사항", job.preference],
-            ["전형절차", job.procedure],
-          ].map(([label, text]) =>
-            text ? (
-              <Box key={label}>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  {label}
-                </Typography>
-                <Box sx={{ whiteSpace: "pre-line", wordBreak: "keep-all", maxHeight: 200, overflowY: "auto", bgcolor: "var(--app-subtle)", borderRadius: 1, p: 1 }}>{text}</Box>
-              </Box>
-            ) : null,
-          )}
-          <JobFiles jobId={job.id} />
-          <Stack direction="row" spacing={2}>
-            <Link href={job.alioUrl} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-              잡알리오 공고 <OpenInNewIcon sx={{ fontSize: 14 }} />
-            </Link>
-            {job.sourceUrl && (
-              <Link href={job.sourceUrl} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                기관 원문 <OpenInNewIcon sx={{ fontSize: 14 }} />
-              </Link>
+        <Box
+          sx={
+            preview
+              ? {
+                  display: "grid",
+                  gap: 2,
+                  gridTemplateColumns: { xs: "1fr", md: "minmax(300px, 380px) minmax(0, 1fr)" },
+                  height: { md: "calc(100vh - 220px)" },
+                  minHeight: { md: 420 },
+                }
+              : undefined
+          }
+        >
+          <Stack spacing={1.5} sx={{ fontSize: 14, minWidth: 0, ...(preview ? { overflowY: { md: "auto" }, pr: { md: 1 } } : {}) }}>
+            <Box>
+              <Typography sx={{ fontWeight: 700 }}>{job.title}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {job.institution}
+                {job.deadline && ` · 마감 ${formatYmdKo(job.deadline)} (${dDayLabel(job.deadline, today)})`}
+              </Typography>
+            </Box>
+            <Box
+              component="dl"
+              sx={{ m: 0, display: "grid", gridTemplateColumns: "5rem 1fr", rowGap: 0.75, "& dt": { color: "text.secondary" }, "& dd": { m: 0 } }}
+            >
+              <dt>고용형태</dt>
+              <dd>{job.hireTypes.join(", ") || "–"}</dd>
+              <dt>채용구분</dt>
+              <dd>{job.recruitType || "–"}</dd>
+              <dt>지역</dt>
+              <dd>{job.regions.join(", ") || "–"}</dd>
+              <dt>학력</dt>
+              <dd>{job.education.join(", ") || "–"}</dd>
+              <dt>NCS</dt>
+              <dd>{job.ncs.join(", ") || "–"}</dd>
+              <dt>인원</dt>
+              <dd>{job.headcount ? `${job.headcount}명` : "–"}</dd>
+            </Box>
+            {[
+              ["지원자격", job.qualification],
+              ["우대사항", job.preference],
+              ["전형절차", job.procedure],
+            ].map(([label, text]) =>
+              text ? (
+                <Box key={label}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                    {label}
+                  </Typography>
+                  <Box
+                    sx={{
+                      whiteSpace: "pre-line",
+                      wordBreak: "keep-all",
+                      maxHeight: 200,
+                      overflowY: "auto",
+                      bgcolor: "var(--app-subtle)",
+                      borderRadius: 1,
+                      p: 1,
+                    }}
+                  >
+                    {text}
+                  </Box>
+                </Box>
+              ) : null,
             )}
+            <JobFiles jobId={job.id} selected={preview} onPreview={(f) => setPreview((cur) => (cur?.url === f.url ? null : f))} />
+            <Stack direction="row" spacing={2}>
+              <Link
+                href={job.alioUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                underline="hover"
+                sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+              >
+                잡알리오 공고 <OpenInNewIcon sx={{ fontSize: 14 }} />
+              </Link>
+              {job.sourceUrl && (
+                <Link
+                  href={job.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  underline="hover"
+                  sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+                >
+                  기관 원문 <OpenInNewIcon sx={{ fontSize: 14 }} />
+                </Link>
+              )}
+            </Stack>
           </Stack>
-        </Stack>
+          {preview && <AttachmentViewer jobId={job.id} file={preview} onClose={() => setPreview(null)} />}
+        </Box>
       )}
     </Modal>
   );

@@ -16,10 +16,12 @@ interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** 데스크톱 최대 너비 (기본 sm). 첨부문서 미리보기처럼 내용이 넓어질 때 키운다 */
+  maxWidth?: "sm" | "md" | "lg" | "xl";
 }
 
 /** MUI Dialog: role=dialog, ESC 닫기, 포커스 트랩, 닫으면 이전 포커스로 복귀 (모바일은 아래에서 올라오는 시트) */
-export function Modal({ open, title, onClose, children, footer }: ModalProps) {
+export function Modal({ open, title, onClose, children, footer, maxWidth = "sm" }: ModalProps) {
   const titleId = useId();
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down("sm"), { noSsr: true });
@@ -29,7 +31,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
       onClose={onClose}
       aria-labelledby={titleId}
       fullWidth
-      maxWidth="sm"
+      maxWidth={maxWidth}
       transitionDuration={{ enter: 150, exit: 0 }}
       sx={mobile ? { "& .MuiDialog-container": { alignItems: "flex-end" } } : undefined}
       slotProps={{ paper: { sx: mobile ? { m: 0, width: "100%", maxWidth: "100%", borderRadius: "16px 16px 0 0" } : { borderRadius: 3 } } }}

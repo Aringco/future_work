@@ -685,7 +685,8 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 | ①②③ 화면 | 표 + 섹션 카드 | 아코디언 + 카드 캐러셀(한 번에 5장). 채용은 전체 기준 마감 임박순(서버에서 최대 1,000건 받아 정렬) |
 | Q-net 종목 | 등급 탭 + 고정 관심 종목 | 종목 목록 API로 검색해 관심 종목 추가(최대 10개, localStorage `savedQnetFilters.jm`) |
 | 연간 계획 | 목표 직접 입력 | 담은 일정이 그 달 `targets`(목표)로 자동 삽입·삭제, 직접 입력 목표와 별도 |
-| 채용 상세 | 원문 링크 | 잡알리오 상세 API의 첨부문서(직무기술서 우선) 목록 |
+| 채용 상세 | 원문 링크 | 잡알리오 상세 API의 첨부문서(직무기술서 우선) 목록 + 서버 프록시 내려받기 + 모달 오른쪽 미리보기(HWP/HWPX: `@rhwp/core` WASM, PDF: 내장 뷰어) |
+| dataq(빅데이터분석기사 등) 일정 | — | 수집하지 않음: `dataq.or.kr/robots.txt`가 첫 화면 외 전부 `Disallow`. Q-net 검색 시 시행기관 안내 + ⑤ 폼 직접 입력 |
 | 테마·폰트 | 라이트, 시스템 폰트 | 라이트/다크(운영체제 따름 + 스위치), 나눔스퀘어 네오 + Noto Sans KR(영문) |
 
 ---

@@ -62,6 +62,9 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
   const ordered = useMemo(() => orderSchedules(data ?? [], today, (s) => nextRelevantDate(s, today)), [data, today]);
   const hints = nonQnetHints(input);
   const full = favorites.length >= MAX_JM_PER_REQUEST;
+  const [popupOpen, setPopupOpen] = useState(false);
+  // Q-net에 없는 시험을 찾는 중이면 빈 드롭다운("해당 종목 없음")이 아래 안내를 가리지 않게 닫는다
+  const noMatchWithHint = hints.length > 0 && !!itemsApi.data && searchQnetItems(itemsApi.data, input, 1).length === 0;
 
   const addFavorite = (it: QnetItem) => {
     if (!onFavoritesChange) return;
@@ -83,6 +86,9 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
         options={itemsApi.data ?? []}
         loading={!itemsApi.data && !itemsApi.error}
         value={null}
+        open={popupOpen && !noMatchWithHint}
+        onOpen={() => setPopupOpen(true)}
+        onClose={() => setPopupOpen(false)}
         inputValue={input}
         onInputChange={(_, v, reason) => reason !== "reset" && setInput(v)}
         onChange={(_, it) => {

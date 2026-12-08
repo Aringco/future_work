@@ -105,9 +105,38 @@ async function main() {
   const dialog = page.getByRole("dialog");
   await dialog.waitFor();
   await dialog.getByText(/첨부문서가 없습니다|첨부문서를 불러오지 못했습니다/).or(dialog.getByRole("list", { name: "첨부문서" })).first().waitFor({ timeout: 20_000 }).catch(() => {});
-  const fileCount = await dialog.getByRole("list", { name: "첨부문서" }).getByRole("link").count();
   const noFiles = await dialog.getByText("첨부문서가 없습니다.").count();
-  check("공고 상세: 첨부문서 목록", fileCount > 0 || noFiles > 0, `${fileCount}개`);
+  const fileItems = dialog.getByRole("list", { name: "첨부문서" }).getByRole("listitem");
+  check("공고 상세: 첨부문서 목록", (await fileItems.count()) > 0 || noFiles > 0, `${await fileItems.count()}개`);
+
+  // 첨부문서 미리보기: 모달이 넓어지고 오른쪽에 문서(HWP는 쪽 이미지, PDF는 iframe)가 보인다
+  const previewBtn = dialog.getByRole("button", { name: /\.(hwpx?|pdf) 미리보기$/i }).first();
+  if ((await previewBtn.count()) > 0) {
+    const widthBefore = (await dialog.boundingBox())?.width ?? 0;
+    await previewBtn.click();
+    const viewer = dialog.getByRole("region", { name: / 미리보기$/ });
+    await viewer.locator("img[alt$='1쪽'], iframe").first().waitFor({ timeout: 90_000 }).catch(() => {});
+    const shown = await viewer.locator("img[alt$='1쪽'], iframe").count();
+    const widthAfter = (await dialog.boundingBox())?.width ?? 0;
+    const errText = shown ? "" : ((await viewer.getByRole("alert").textContent().catch(() => "")) ?? "");
+    check("첨부문서 미리보기 (모달 확장 + 1쪽 표시)", shown > 0 && widthAfter > widthBefore + 100, `${Math.round(widthBefore)}→${Math.round(widthAfter)}px ${errText}`);
+    if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/e2e-attachment-preview.png` });
+  } else {
+    check("첨부문서 미리보기 (미리볼 HWP/PDF 없음 → 건너뜀)", true);
+  }
+  // 프록시 내려받기: 200 + 파일 형식 헤더
+  const dl = await page.evaluate(async () => {
+    const first = (await fetch(location.origin + "/api/jobs?ongoing=1&size=20&sort=deadline").then((r) => r.json())).data.items as { id: string }[];
+    for (const j of first) {
+      const files = (await fetch(`/api/jobs/${j.id}/files`).then((r) => r.json())).data as { fileNo: string | null }[];
+      const f = files.find((x) => x.fileNo);
+      if (!f) continue;
+      const r = await fetch(`/api/jobs/${j.id}/files/${f.fileNo}`);
+      return { status: r.status, type: r.headers.get("content-type"), disp: (r.headers.get("content-disposition") ?? "").slice(0, 40), size: (await r.arrayBuffer()).byteLength };
+    }
+    return null;
+  });
+  check("첨부파일 프록시 내려받기", !!dl && dl.status === 200 && dl.size > 0 && !/html|json/.test(dl.type ?? ""), JSON.stringify(dl));
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
   check("ESC로 모달 닫힘", (await page.getByRole("dialog").count()) === 0);
@@ -127,6 +156,7 @@ async function main() {
   await combo.fill("빅데이터");
   await page.waitForTimeout(300);
   check("빅데이터분석기사 → Q-net 미제공 안내", (await page.locator("#qnet").getByText(/한국데이터산업진흥원/).count()) > 0);
+  check("안내가 보일 때 빈 드롭다운이 안내를 가리지 않음", (await page.locator(".MuiAutocomplete-popper").count()) === 0);
   await combo.fill("");
   await page.keyboard.press("Escape");
 

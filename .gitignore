@@ -31,6 +31,9 @@ Thumbs.db
 !/public/fonts/NanumSquareNeo/웹폰트/woff2/
 /public/fonts/NanumSquareNeo/웹폰트/woff2/NanumSquareNeo-Variable.woff2
 
+# 임시 조사 스크립트 (키를 읽는 probe 등) — 커밋하지 않는다
+/scripts/_*
+
 # debug
 *.log
 npm-debug.log*
