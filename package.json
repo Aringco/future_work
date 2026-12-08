@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "probe": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/probe-apis.ts",
     "toeic:fallback": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/make-toeic-fallback.ts",
-    "e2e": "tsx scripts/e2e-smoke.ts"
+    "e2e": "tsx scripts/e2e-smoke.ts",
+    "check:deploy": "tsx scripts/check-deploy.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",
@@ -26,6 +27,7 @@
     "@mui/material": "^9.6.0",
     "@mui/material-nextjs": "^9.6.0",
     "cheerio": "^1.2.0",
+    "cross-env": "^10.1.0",
     "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -40,7 +42,6 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
-    "cross-env": "^10.1.0",
     "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
@@ -52,5 +53,8 @@
   },
   "overrides": {
     "postcss": "^8.5.23"
+  },
+  "engines": {
+    "node": ">=22.13 <25"
   }
 }

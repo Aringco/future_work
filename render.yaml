@@ -1,0 +1,22 @@
+# Render Blueprint — 파일럿 배포용
+# 사용법: Render 대시보드 → New → Blueprint → GitHub 저장소(Aringco/future_work) 선택 → 이 파일을 읽어 서비스 생성
+# 비밀 값(sync: false)은 Blueprint 생성 화면에서 직접 입력한다. 이 파일에는 절대 키 값을 적지 않는다.
+services:
+  - type: web
+    name: career-dashboard
+    runtime: node
+    plan: free # 파일럿: 무료 플랜 (15분 무접속 시 잠들고, 첫 요청에 30~60초 깨어나는 시간이 걸림)
+    region: singapore # 한국과 가장 가까운 리전
+    branch: main
+    autoDeploy: true # main에 push하면 자동 재배포
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start # next start는 Render가 주는 $PORT를 자동으로 사용
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # 공공데이터포털 일반 인증키(Decoding). 잡알리오·Q-net 공통
+      - key: DATA_GO_KR_SERVICE_KEY
+        sync: false
