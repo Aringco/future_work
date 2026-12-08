@@ -1,0 +1,9 @@
+/** 서버 캐시 주기(초). 원본 서버 부하와 API 일일 한도를 고려한 값 */
+export const CACHE_SECONDS = {
+  jobs: 60 * 60, // 1시간
+  qnet: 60 * 60 * 24, // 24시간
+  toeic: 60 * 60 * 24, // 24시간
+} as const;
+
+/** 수동 새로고침(캐시 무효화) 최소 간격(초). 원본 서버를 반복 호출하지 않도록 */
+export const MANUAL_REFRESH_MIN_INTERVAL = 60;

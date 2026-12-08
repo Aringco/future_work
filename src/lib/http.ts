@@ -16,6 +16,8 @@ export interface FetchOptions {
   retries?: number;
   /** Next.js 데이터 캐시 옵션 (예: { revalidate: 3600 }) */
   next?: { revalidate?: number | false; tags?: string[] };
+  /** unstable_cache로 감싼 함수 안에서는 "no-store"로 이중 캐시를 피한다 */
+  cache?: RequestCache;
   headers?: Record<string, string>;
 }
 
@@ -25,7 +27,7 @@ export interface FetchOptions {
  */
 export async function fetchText(
   url: string,
-  { timeoutMs = 8000, retries = 1, next, headers }: FetchOptions = {},
+  { timeoutMs = 8000, retries = 1, next, cache, headers }: FetchOptions = {},
 ): Promise<{ status: number; contentType: string; body: string }> {
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -34,6 +36,7 @@ export async function fetchText(
         headers: { "User-Agent": USER_AGENT, ...headers },
         signal: AbortSignal.timeout(timeoutMs),
         ...(next ? { next } : {}),
+        ...(cache ? { cache } : {}),
       });
       const body = await res.text();
       if (res.status >= 500 && attempt < retries) {

@@ -1,0 +1,74 @@
+/**
+ * JobFilters ↔ URL 쿼리스트링 변환. 브라우저(필터 상태 URL 동기화)와 서버(라우트 입력 검증) 양쪽에서 쓴다.
+ */
+import { z } from "zod";
+import { ALL_CODES, PAGE_SIZE, USER_DEFAULT_FILTERS } from "@/config/job-filters";
+import type { JobFilters } from "@/types/job";
+
+const list = (allowed: Set<string>) =>
+  z
+    .string()
+    .optional()
+    .transform((s) => (s ? s.split(",").filter(Boolean) : []))
+    .refine((arr) => arr.every((c) => allowed.has(c)), "알 수 없는 코드");
+
+export const jobQuerySchema = z.object({
+  q: z.string().trim().max(50).optional().default(""),
+  rgn: list(ALL_CODES.regions),
+  hire: list(ALL_CODES.hireTypes),
+  se: z
+    .string()
+    .optional()
+    .default("")
+    .refine((s) => s === "" || ALL_CODES.recruitType.has(s), "알 수 없는 코드"),
+  edu: list(ALL_CODES.education),
+  ncs: list(ALL_CODES.ncs),
+  ongoing: z.enum(["0", "1"]).optional().default("1"),
+  page: z.coerce.number().int().min(1).max(10000).optional().default(1),
+  size: z.coerce.number().int().min(1).max(50).optional().default(PAGE_SIZE),
+  sort: z.enum(["deadline", "recent"]).optional().default("deadline"),
+});
+
+export function filtersFromQuery(params: Record<string, string | undefined>): JobFilters {
+  const p = jobQuerySchema.parse(params);
+  return {
+    keyword: p.q,
+    regions: p.rgn,
+    hireTypes: p.hire,
+    recruitType: p.se,
+    education: p.edu,
+    ncs: p.ncs,
+    ongoingOnly: p.ongoing === "1",
+    page: p.page,
+    pageSize: p.size,
+    sort: p.sort,
+  };
+}
+
+/** 쿼리 객체로. 기본값과 같은 항목도 명시적으로 넣는다 (서버 호출용) */
+export function filtersToQuery(f: JobFilters): URLSearchParams {
+  const sp = new URLSearchParams();
+  if (f.keyword) sp.set("q", f.keyword);
+  if (f.regions.length) sp.set("rgn", f.regions.join(","));
+  if (f.hireTypes.length) sp.set("hire", f.hireTypes.join(","));
+  if (f.recruitType) sp.set("se", f.recruitType);
+  if (f.education.length) sp.set("edu", f.education.join(","));
+  if (f.ncs.length) sp.set("ncs", f.ncs.join(","));
+  sp.set("ongoing", f.ongoingOnly ? "1" : "0");
+  sp.set("page", String(f.page));
+  sp.set("size", String(f.pageSize));
+  sp.set("sort", f.sort);
+  return sp;
+}
+
+/** 브라우저 주소창에서 필터를 복원. 잘못된 값이면 기본 필터 */
+export function filtersFromLocation(search: string): JobFilters {
+  const sp = new URLSearchParams(search);
+  const keys = ["q", "rgn", "hire", "se", "edu", "ncs", "ongoing", "page", "sort"];
+  if (!keys.some((k) => sp.has(k))) return USER_DEFAULT_FILTERS;
+  try {
+    return filtersFromQuery(Object.fromEntries(keys.filter((k) => sp.has(k)).map((k) => [k, sp.get(k) ?? undefined])));
+  } catch {
+    return USER_DEFAULT_FILTERS;
+  }
+}
