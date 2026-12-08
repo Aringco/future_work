@@ -13,7 +13,7 @@
     "probe": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/probe-apis.ts",
     "toeic:fallback": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/make-toeic-fallback.ts",
     "e2e": "tsx scripts/e2e-smoke.ts",
-    "check:deploy": "tsx scripts/check-deploy.ts"
+    "check:deploy": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/check-deploy.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",

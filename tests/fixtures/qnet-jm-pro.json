@@ -1,0 +1,31 @@
+{
+  "response": {
+    "header": {
+      "resultCode": "00",
+      "resultMsg": "NORMAL SERVICE."
+    },
+    "body": {
+      "items": {
+        "item": {
+          "docexamenddt": 20261031,
+          "docexamstartdt": 20261031,
+          "docpassdt": 20261202,
+          "docregenddt": 20260807,
+          "docregstartdt": 20260803,
+          "implplannm": "2026년 제 37회 공인중개사",
+          "jmfldnm": "공인중개사",
+          "mdobligfldcd": " ",
+          "mdobligfldnm": " ",
+          "obligfldcd": " ",
+          "obligfldnm": " ",
+          "pracexamenddt": 20261031,
+          "pracexamstartdt": 20261031,
+          "pracpassenddt": 20270131,
+          "pracpassstartdt": 20261202,
+          "pracregenddt": 20260807,
+          "pracregstartdt": 20260803
+        }
+      }
+    }
+  }
+}

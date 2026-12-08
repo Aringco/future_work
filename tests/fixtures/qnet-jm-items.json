@@ -1,0 +1,98 @@
+{
+  "response": {
+    "header": {
+      "resultCode": "00",
+      "resultMsg": "NORMAL SERVICE."
+    },
+    "body": {
+      "items": {
+        "item": [
+          {
+            "jmcd": "0752",
+            "jmfldnm": "가스기술사",
+            "mdobligfldcd": 251,
+            "mdobligfldnm": "안전관리",
+            "obligfldcd": 25,
+            "obligfldnm": "안전관리",
+            "qualgbcd": "T",
+            "qualgbnm": "국가기술자격",
+            "seriescd": "01",
+            "seriesnm": "기술사"
+          },
+          {
+            "jmcd": 1150,
+            "jmfldnm": "전기기사",
+            "mdobligfldcd": 201,
+            "mdobligfldnm": "전기",
+            "obligfldcd": 20,
+            "obligfldnm": "전기.전자",
+            "qualgbcd": "T",
+            "qualgbnm": "국가기술자격",
+            "seriescd": "03",
+            "seriesnm": "기사"
+          },
+          {
+            "jmcd": 1320,
+            "jmfldnm": "정보처리기사",
+            "mdobligfldcd": 211,
+            "mdobligfldnm": "정보기술",
+            "obligfldcd": 21,
+            "obligfldnm": "정보통신",
+            "qualgbcd": "T",
+            "qualgbnm": "국가기술자격",
+            "seriescd": "03",
+            "seriesnm": "기사"
+          },
+          {
+            "jmcd": 2290,
+            "jmfldnm": "정보처리산업기사",
+            "mdobligfldcd": 211,
+            "mdobligfldnm": "정보기술",
+            "obligfldcd": 21,
+            "obligfldnm": "정보통신",
+            "qualgbcd": "T",
+            "qualgbnm": "국가기술자격",
+            "seriescd": "03",
+            "seriesnm": "기사"
+          },
+          {
+            "jmcd": 7785,
+            "jmfldnm": "3D프린터운용기능사",
+            "mdobligfldcd": 202,
+            "mdobligfldnm": "전자",
+            "obligfldcd": 20,
+            "obligfldnm": "전기.전자",
+            "qualgbcd": "T",
+            "qualgbnm": "국가기술자격",
+            "seriescd": "04",
+            "seriesnm": "기능사"
+          },
+          {
+            "jmcd": 9503,
+            "jmfldnm": "가맹거래사",
+            "mdobligfldcd": " ",
+            "mdobligfldnm": " ",
+            "obligfldcd": " ",
+            "obligfldnm": " ",
+            "qualgbcd": "S",
+            "qualgbnm": "국가전문자격",
+            "seriescd": "07",
+            "seriesnm": "가맹거래사"
+          },
+          {
+            "jmcd": 9630,
+            "jmfldnm": "공인중개사",
+            "mdobligfldcd": " ",
+            "mdobligfldnm": " ",
+            "obligfldcd": " ",
+            "obligfldnm": " ",
+            "qualgbcd": "S",
+            "qualgbnm": "국가전문자격",
+            "seriescd": "08",
+            "seriesnm": "공인중개사"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -647,8 +647,8 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 5. 브라우저에서 6개 섹션, 담기·달력·연간 계획 동작 확인
 
 **완료 기준**
-- [ ] `check:deploy` 모두 정상 (해외 IP 차단 여부 확인 포함)
-- [ ] 키는 Render 환경변수에만 있음 (저장소·로그에 없음)
+- [x] `check:deploy` 모두 정상 (해외 IP 차단 여부 확인 포함) — 2026-12-09 https://career-dashboard-4o1a.onrender.com 4/4
+- [x] 키는 Render 환경변수에만 있음 (저장소·로그에 없음)
 
 **커밋 / push**: `chore(deploy): render blueprint and deploy check` → push
 

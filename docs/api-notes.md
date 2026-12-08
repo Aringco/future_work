@@ -169,7 +169,13 @@
 
 ### 종목코드 `jmCd`
 
-- `1320` = 정보처리기사 ✅. 그 외 코드는 Q-net 종목 목록에서 확인해야 한다. 별도 종목 목록 API는 연동하지 않고, 관심 종목 몇 개만 `config/qnet.ts`에 상수로 둔다.
+- `1320` = 정보처리기사 ✅, `2290` = 정보처리산업기사, `1150` = 전기기사.
+- **종목 목록 API** ✅ (2026-12-09 확인, 같은 키로 동작): `http://openapi.q-net.or.kr/api/service/rest/InquiryListNationalQualifcationSVC/getList?_type=json`
+  - 서비스명 철자가 **`Qualifcation`(i 빠짐)** 이다. 정상 철자(`Qualification`)는 404.
+  - 페이징 없이 **613개 종목 전체**를 한 번에 반환. 필드: `jmcd`(종목코드, **숫자 또는 문자열**. `"0752"`처럼 0으로 시작하면 문자열 → 4자리로 정규화), `jmfldnm`(종목명), `qualgbcd/nm`(`T` 국가기술자격, `S` 국가전문자격), `seriescd/nm`(기술사·기능장·기사·기능사·공인중개사 등), `obligfldcd/nm`, `mdobligfldcd/nm`(직무분야).
+  - 국가전문자격(`S`)도 `getJMList`로 일정이 대부분 나온다 (공인중개사·세무사·공인노무사 1행, 가맹거래사 0행). 0행이면 `items: ""`.
+- **Q-net에 없는 시험**: 빅데이터분석기사(한국데이터산업진흥원 dataq.or.kr), 정보보안기사(KISA), 컴퓨터활용능력(대한상공회의소)은 시행기관이 달라 목록·일정 모두 없다.
+- 픽스처: `qnet-jm-items.json`(목록 일부 7건), `qnet-jm-pro.json`(국가전문자격 1행 = `item`이 객체)
 
 ### 국가전문자격 / 과정평가형
 
