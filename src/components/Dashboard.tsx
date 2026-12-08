@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { CalendarSection } from "@/components/sections/CalendarSection";
 import { JobSection } from "@/components/sections/JobSection";
 import { QnetSection } from "@/components/sections/QnetSection";
 import { ToeicSection } from "@/components/sections/ToeicSection";
@@ -31,6 +32,28 @@ function DashboardSections() {
     [ud.loaded, ud.addedKinds, ud.addExam, ud.removeExam],
   );
 
+  // 달력 ↔ 일정 추가 폼 ↔ 연간 계획 사이의 연결 상태
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<{ date: string; nonce: number } | null>(null);
+  const [calendarFocus, setCalendarFocus] = useState<{ date: string; nonce: number } | null>(null);
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const startEdit = useCallback((id: string) => {
+    setEditingId(id);
+    requestAnimationFrame(() => scrollTo("add-event"));
+  }, []);
+  const pickDate = useCallback((date: string) => {
+    setEditingId(null);
+    setPrefill({ date, nonce: Date.now() });
+    requestAnimationFrame(() => scrollTo("add-event"));
+  }, []);
+  const focusCalendar = useCallback((date: string) => {
+    setCalendarFocus({ date, nonce: Date.now() });
+    requestAnimationFrame(() => scrollTo("calendar"));
+  }, []);
+  void focusCalendar;
+  void prefill;
+  void editingId;
+
   const { markJobsSeen, addJobDeadline } = ud;
   const onSeen = useCallback((ids: string[]) => markJobsSeen(ids), [markJobsSeen]);
   const onAddDeadline = useCallback(
@@ -55,9 +78,17 @@ function DashboardSections() {
       <JobSection seenIds={ud.initialSeenJobIds} onSeen={ud.loaded ? onSeen : undefined} onAddDeadline={ud.loaded ? onAddDeadline : undefined} isDeadlineAdded={ud.isJobDeadlineAdded} />
       <QnetSection bridge={bridge} onToast={toast} />
       <ToeicSection bridge={bridge} onToast={toast} />
-      <Section id="calendar" index={4} title="내 시험 일정 달력">
-        담은 일정 {ud.data.events.length}개
-      </Section>
+      <CalendarSection
+        events={ud.data.events}
+        loaded={ud.loaded}
+        onEdit={startEdit}
+        onDelete={(id) => {
+          ud.removeEvent(id);
+          toast("일정을 삭제했습니다.");
+        }}
+        onPickDate={pickDate}
+        focus={calendarFocus}
+      />
       <Section id="add-event" index={5} title="일정 추가">
         준비 중
       </Section>
