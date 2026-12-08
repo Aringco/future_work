@@ -1,4 +1,5 @@
 import { JobSection } from "@/components/sections/JobSection";
+import { QnetSection } from "@/components/sections/QnetSection";
 import { Section } from "@/components/ui/Section";
 
 const NAV = [
@@ -30,9 +31,7 @@ export default function Home() {
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         <JobSection />
-        <Section id="qnet" index={2} title="국가기술자격 시험 일정" description="한국산업인력공단 Q-net">
-          준비 중
-        </Section>
+        <QnetSection />
         <Section id="toeic" index={3} title="토익 시험 일정" description="YBM 한국TOEIC위원회">
           준비 중
         </Section>
