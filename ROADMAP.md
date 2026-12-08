@@ -32,7 +32,7 @@
 | 채용공고 필터 조건 | 진행 중 공고만, 키워드 없음, 전체 지역 | `src/config/job-filters.ts`의 `USER_DEFAULT_FILTERS` |
 | 관심 자격 등급/종목 | 기사·산업기사(`getEList`), 관심 종목 `1320` 정보처리기사 | `src/config/qnet.ts` |
 | 원격 리포 URL | `https://github.com/Aringco/future_work.git` ✅ | — |
-| 배포 대상 | Vercel (서울 리전 `icn1`) | Phase 10 |
+| 배포 대상 | **Render (파일럿, 싱가포르 리전, `render.yaml`)** — 사용자 결정으로 Vercel에서 변경 | Phase 10 |
 
 > ⚠️ **필터 조건은 사용자가 아직 확정하지 않았다.** 구현자는 묻느라 멈추지 말고, 설정 파일 + UI 필터 컨트롤로 구현한 뒤 `USER_DEFAULT_FILTERS`에 `// TODO(사용자): 원하는 조건으로 수정` 주석을 남긴다.
 
@@ -55,15 +55,15 @@
 | 영역 | 선택 | 이유 |
 |------|------|------|
 | 프레임워크 | **Next.js 15 (App Router) + TypeScript** (메이저 버전 15 고정) | API 키를 서버(Route Handler)에 숨기는 프록시, 크롤링, 캐시를 한 프로젝트에서 처리 |
-| 런타임 | Node.js 20 LTS 이상, npm | |
-| 스타일 | Tailwind CSS | |
+| 런타임 | Node.js 22.13 이상 (로컬·배포 24), npm | `engines`, `.node-version` |
+| UI / 스타일 | **Material UI v9** (`@mui/material`, Emotion, `@mui/material-nextjs` App Router 캐시) | 사용자 요청으로 Tailwind 대신 사용. 달력만 일반 CSS(`.career-calendar`) |
 | 달력 | FullCalendar (`@fullcalendar/react`, `daygrid`, `interaction`) (MIT) | 월간 달력, 한국어 로케일, 날짜 클릭 |
 | 크롤링 | `cheerio` (정적 HTML일 때) | Phase 0 결과에 따라 내부 JSON 엔드포인트 호출로 대체 가능 |
 | 검증 | `zod` | 외부 응답 및 로컬 저장 데이터 스키마 검증 |
-| 날짜 | `date-fns` + `@date-fns/tz` | KST 처리 |
-| 테스트 | `vitest` (+ `@testing-library/react`) | 파서·변환 로직 단위 테스트 |
+| 날짜 | 자체 `src/lib/date.ts` (`Intl` + `Asia/Seoul`) | 의존성 없이 KST 처리. date-fns는 쓰지 않음 |
+| 테스트 | `vitest` (단위), `playwright-core` + 로컬 Edge (E2E: `scripts/e2e-smoke.ts`) | 브라우저 별도 다운로드 없음 |
 | 사용자 데이터 저장 | **브라우저 localStorage + JSON 내보내기/가져오기** | 개인용 사이트. 서버리스 환경에서는 파일 쓰기 불가, DB는 인증 범위까지 늘어남. 저장소는 인터페이스로 추상화해 추후 DB로 교체 가능 |
-| 배포 | Vercel (`regions: ["icn1"]`) | 국내 사이트 크롤링·API 지연 최소화 |
+| 배포 | Render Web Service (`render.yaml` Blueprint) | 파일럿. 해외 리전이므로 배포 후 `npm run check:deploy`로 외부 접근 확인 |
 
 > **순수 정적 사이트(GitHub Pages 등)는 불가**: data.go.kr은 브라우저 CORS 호출을 막는 경우가 많고, 키가 클라이언트 번들에 노출된다. 외부 호출은 반드시 `src/app/api/**` Route Handler(서버)에서 한다.
 
@@ -80,7 +80,7 @@ future_work/
 ├─ ROADMAP.md                # 이 문서
 ├─ docs/
 │  └─ api-notes.md           # Phase 0에서 확정한 API 스펙 기록
-├─ vercel.json
+├─ render.yaml               # Render Blueprint (Phase 10)
 ├─ next.config.ts
 ├─ vitest.config.mts
 ├─ package.json
@@ -611,10 +611,10 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 - 섹션 하단: **[JSON 내보내기] [JSON 가져오기(병합/덮어쓰기)]** 백업 버튼. 사용자 데이터 전체 대상이며 Phase 5의 `backup.ts`를 쓴다
 
 **완료 기준**
-- [ ] 12개 카드 모두에서 목표·할 일 CRUD가 동작하고 새로고침 후 유지된다
-- [ ] 연도를 바꾸면 해당 연도의 계획이 보인다
-- [ ] 달력에 담은 시험이 해당 월 카드의 요약에 나타난다
-- [ ] 내보낸 JSON을 다른 브라우저에서 가져오면 동일하게 복원된다
+- [x] 12개 카드 모두에서 목표·할 일 CRUD가 동작하고 새로고침 후 유지된다
+- [x] 연도를 바꾸면 해당 연도의 계획이 보인다
+- [x] 달력에 담은 시험이 해당 월 카드의 요약에 나타난다
+- [x] 내보낸 JSON을 다른 브라우저에서 가져오면 동일하게 복원된다
 
 **커밋**: `feat(year-plan): 12-month planner with event summary and backup`
 
@@ -623,35 +623,34 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 ### Phase 9 — 품질 마감
 
 **체크리스트**
-- [ ] **반응형**: 375 / 768 / 1280px에서 6개 섹션 모두 확인
-- [ ] **접근성**: 버튼·입력 `label`, 모달 포커스 트랩과 ESC 닫기, 색상만으로 정보 전달하지 않음 (배지에 텍스트 포함), 대비 4.5:1
-- [ ] **오류 격리**: 세 외부 소스를 각각 강제로 실패시켜도 나머지 섹션은 정상
-- [ ] **로딩 상태**: 모든 비동기 섹션에 스켈레톤/스피너
-- [ ] **보안**: `git grep -n -i "servicekey"` 결과가 코드의 파라미터 이름 외에 없음. `NEXT_PUBLIC_` 접두사로 키를 노출하지 않음. 외부 링크는 `rel="noopener noreferrer"`. 크롤링 텍스트는 React 텍스트로만 렌더 (`dangerouslySetInnerHTML` 금지)
-- [ ] **성능**: 첫 화면에서 외부 API를 병렬 호출 (섹션별 독립 fetch). FullCalendar는 동적 import
-- [ ] `npm run lint && npm run typecheck && npm run test && npm run build` 모두 통과
-- [ ] `README.md`: 소개, 스크린샷 자리, 설치(`npm i`), `.env.local` 설정법 (**Decoding 키** 강조), 실행, 테스트, 토익 폴백 JSON 갱신 방법, 데이터 백업 안내 (localStorage는 브라우저별 저장)
+- [x] **반응형**: 375 / 768 / 1280px에서 6개 섹션 모두 확인
+- [x] **접근성**: 버튼·입력 `label`, 모달 포커스 트랩과 ESC 닫기, 색상만으로 정보 전달하지 않음 (배지에 텍스트 포함), 대비 4.5:1
+- [x] **오류 격리**: 세 외부 소스를 각각 강제로 실패시켜도 나머지 섹션은 정상
+- [x] **로딩 상태**: 모든 비동기 섹션에 스켈레톤/스피너
+- [x] **보안**: `git grep -n -i "servicekey"` 결과가 코드의 파라미터 이름 외에 없음. `NEXT_PUBLIC_` 접두사로 키를 노출하지 않음. 외부 링크는 `rel="noopener noreferrer"`. 크롤링 텍스트는 React 텍스트로만 렌더 (`dangerouslySetInnerHTML` 금지)
+- [x] **성능**: 첫 화면에서 외부 API를 병렬 호출 (섹션별 독립 fetch). FullCalendar는 동적 import
+- [x] `npm run lint && npm run typecheck && npm run test && npm run build` 모두 통과
+- [x] `README.md`: 소개, 스크린샷 자리, 설치(`npm i`), `.env.local` 설정법 (**Decoding 키** 강조), 실행, 테스트, 토익 폴백 JSON 갱신 방법, 데이터 백업 안내 (localStorage는 브라우저별 저장)
 
 **커밋 / push**: `chore: polish, a11y, docs` → push
 
 ---
 
-### Phase 10 — 배포 (Vercel)
+### Phase 10 — 배포 (Render 파일럿)
 
-1. Vercel에서 GitHub 리포 Import
-2. 프로젝트 Settings → Environment Variables에 `DATA_GO_KR_SERVICE_KEY` (Production/Preview) 등록
-3. `vercel.json`:
-   ```json
-   { "regions": ["icn1"] }
-   ```
-4. 배포 후 확인: `/api/health`, 6개 섹션 정상, 캐시 동작 (두 번째 로드가 빠른지)
-5. (선택) data.go.kr 일일 트래픽 한도 확인. 캐시 주기(1h/24h) 기준이면 한도에 한참 못 미친다
+> 사용자 결정으로 배포 대상을 Vercel → **Render**로 바꿨다. 저장소에 준비된 것: `render.yaml`, `.node-version`, `package.json`의 `engines`, `scripts/check-deploy.ts`.
+
+1. (사용자) Render 가입 → GitHub 계정 연결 → `Aringco/future_work` 접근 허용
+2. (사용자) **New → Blueprint** → 저장소 선택 → `render.yaml` 인식 → `DATA_GO_KR_SERVICE_KEY`에 **Decoding 키** 입력 → Apply
+3. 빌드: `npm ci --include=dev && npm run build`, 시작: `npm start` (`next start`가 `$PORT` 사용), 헬스체크 `/api/health`
+4. 배포 후 확인: `npm run check:deploy -- https://<서비스>.onrender.com` → 4개 항목(키·잡알리오·Q-net·토익)이 모두 ✅
+5. 브라우저에서 6개 섹션, 담기·달력·연간 계획 동작 확인
 
 **완료 기준**
-- [ ] 배포 URL에서 모든 섹션 정상
-- [ ] 키는 Vercel 환경변수에만 있음
+- [ ] `check:deploy` 모두 정상 (해외 IP 차단 여부 확인 포함)
+- [ ] 키는 Render 환경변수에만 있음 (저장소·로그에 없음)
 
-**커밋 / push**: `chore: vercel deploy config` → push
+**커밋 / push**: `chore(deploy): render blueprint and deploy check` → push
 
 ---
 
@@ -667,8 +666,22 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 | robots/약관상 크롤링 불가 | — | 폴백 JSON만 운영 (Phase 0에서 결정) |
 | FullCalendar end 배타적 | 범위가 하루 짧게 표시 | `to-events.ts`에서 +1일, 테스트로 고정 |
 | SSR과 localStorage 충돌 | hydration 경고 | `useEffect` 로드, 달력 `ssr:false` |
-| 시간대 차이 (Vercel은 UTC) | D-day가 하루 어긋남 | 모든 "오늘" 계산은 `todayKST()` |
+| 시간대 차이 (Render 서버는 UTC) | D-day가 하루 어긋남 | 모든 "오늘" 계산은 `todayKST()` |
 | 브라우저 데이터 유실 | 계획/일정 사라짐 | JSON 내보내기/가져오기, 손상 시 자동 백업 |
+| 해외 리전(Render 싱가포르)에서 국내 사이트 접근 차단 | 잡알리오/Q-net 502, 토익 fallback | `npm run check:deploy`로 확인. 막히면 국내 리전 호스팅(예: 국내 클라우드) 검토 |
+| Render 무료 플랜 절전 | 15분 무접속 후 첫 접속 30~60초 지연, 서버 캐시 초기화 | 파일럿에서는 감수. 상시 운영 시 유료 플랜 |
+
+### 구현 중 바뀐 점 (원래 계획 대비)
+
+| 항목 | 계획 | 실제 |
+|------|------|------|
+| UI | Tailwind CSS | Material UI v9 (사용자 요청) |
+| 날짜 | date-fns | 자체 `date.ts` (의존성 없음) |
+| 달력 | FullCalendar | FullCalendar **v6** 고정 (v7과 패키지 버전 불일치) |
+| Q-net | data.go.kr 게이트웨이 | Q-net OpenAPI (`openapi.q-net.or.kr`, 등급 탭 + 관심 종목 탭) |
+| 테스트 설정 | `vitest.config.ts` | `vitest.config.mts` (ESM) |
+| E2E | 없음 | `playwright-core` + 로컬 Edge, `npm run e2e -- <URL> [스크린샷폴더]` |
+| 배포 | Vercel `icn1` | Render 파일럿 (`render.yaml`) |
 
 ---
 

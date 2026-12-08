@@ -1,2 +1,103 @@
-# future_work
-What will I do in the future and what I'm going to do?
+# 커리어 대시보드 (future_work)
+
+공공기관 채용공고, 국가기술자격 시험 일정, 토익 시험 일정을 한 화면에서 보고, 관심 일정을 개인 달력과 1년치 월별 계획에 담아 관리하는 개인용 웹사이트입니다.
+
+| 순서 | 섹션 | 데이터 |
+|---|---|---|
+| ① | 공공기관 채용공고 (필터·검색·NEW 표시·마감일 담기) | 잡알리오 OpenAPI (공공데이터포털), 서버 캐시 1시간 |
+| ② | 국가기술자격 시험 일정 (등급 탭 + 관심 종목) | Q-net OpenAPI, 서버 캐시 24시간 |
+| ③ | 토익 시험 일정 | YBM 한국TOEIC위원회 접수일정 페이지 수집, 24시간 캐시 · 실패 시 `data/toeic-fallback.json` |
+| ④ | 내 시험 일정 달력 | 담은 일정 + 직접 추가한 일정 (FullCalendar) |
+| ⑤ | 일정 추가·수정 폼 | |
+| ⑥ | 연간 월별 계획 (목표·할 일·진행률·메모, JSON 백업) | |
+
+기술: Next.js 15 (App Router) · TypeScript · Material UI v9 · FullCalendar 6 · zod · cheerio · vitest
+
+## 설치와 실행
+
+```bash
+npm install
+cp .env.example .env.local   # Windows: copy .env.example .env.local
+# .env.local 에 키 입력 (아래 참고)
+npm run dev                  # http://localhost:3000
+```
+
+### API 키 (`.env.local`)
+
+```dotenv
+DATA_GO_KR_SERVICE_KEY=여기에_일반_인증키_Decoding
+```
+
+- 공공데이터포털 마이페이지의 **일반 인증키 (Decoding)** 값을 넣습니다. Encoding 키를 넣으면 두 번 인코딩되어 `SERVICE_KEY_IS_NOT_REGISTERED_ERROR`가 납니다.
+- 잡알리오·Q-net이 같은 키를 씁니다. 서비스별로 다른 키를 쓰려면 `JOBALIO_SERVICE_KEY`, `QNET_SERVICE_KEY`를 추가로 지정하면 됩니다.
+- `.env.local`은 git에 올라가지 않습니다. 키 값을 코드·커밋·이슈에 붙여 넣지 마세요.
+- 키가 제대로 들어갔는지는 `http://localhost:3000/api/health`의 `hasKey: true`로 확인합니다 (키 값 자체는 보여 주지 않습니다).
+
+### 회사·학교망에서 인증서 오류가 날 때
+
+`SELF_SIGNED_CERT_IN_CHAIN` 오류는 보안 프로그램이 HTTPS를 검사하는 환경에서 생깁니다. `dev`/`build`/`start` 스크립트가 `NODE_USE_SYSTEM_CA=1`로 운영체제 인증서 저장소를 쓰도록 되어 있으므로 별도 조치가 필요 없습니다. TLS 검증을 끄는 설정(`NODE_TLS_REJECT_UNAUTHORIZED=0`)은 쓰지 마세요.
+
+## 내 조건으로 바꾸기
+
+| 바꿀 것 | 파일 |
+|---|---|
+| 채용공고 기본 필터 (지역·고용형태·학력·키워드 등) | `src/config/job-filters.ts` 의 `USER_DEFAULT_FILTERS` |
+| 관심 자격 종목 탭 (종목코드) | `src/config/qnet.ts` 의 `FAVORITE_JM` |
+| 캐시 주기 | `src/config/site.ts` |
+
+## 테스트
+
+```bash
+npm run lint
+npm run typecheck
+npm test                                  # 단위 테스트 (vitest)
+npm run dev -- -p 3123                    # 다른 터미널에서
+npm run e2e -- http://localhost:3123      # 브라우저 E2E (로컬 Edge 사용)
+```
+
+E2E는 설치된 Microsoft Edge를 씁니다. Chrome을 쓰려면 `E2E_CHANNEL=chrome`을 지정하세요.
+
+## 토익 폴백 데이터 갱신
+
+토익 페이지 수집이 실패하면 `data/toeic-fallback.json`을 보여 주고 "수동 데이터" 배지를 표시합니다. 몇 달에 한 번 갱신하세요.
+
+```bash
+npm run toeic:fallback   # 현재 공식 페이지를 읽어 앞으로 6개월치를 저장
+```
+
+## 내 데이터 (일정·계획)
+
+- 담은 일정, 직접 추가한 일정, 월별 계획은 **이 브라우저의 localStorage**에만 저장됩니다. 다른 브라우저나 기기와 자동으로 공유되지 않습니다.
+- ⑥ 섹션 아래 **JSON 내보내기**로 백업하고, **JSON 가져오기**로 복원합니다 (합치기 또는 덮어쓰기).
+- 저장 데이터가 손상되면 `career-dashboard:corrupt:<시각>` 키로 원본을 보관한 뒤 빈 상태로 시작합니다.
+
+## 배포 (Render 파일럿)
+
+저장소에 `render.yaml`(Blueprint)이 있어 Render가 설정을 자동으로 읽습니다.
+
+1. [Render](https://render.com)에 가입하고 GitHub 계정을 연결합니다. `Aringco/future_work` 저장소 접근을 허용합니다.
+2. 대시보드에서 **New → Blueprint**를 누르고 이 저장소를 고릅니다.
+3. `DATA_GO_KR_SERVICE_KEY` 입력란에 **Decoding 키**를 넣고 **Apply**를 누릅니다.
+4. 빌드가 끝나면 `https://career-dashboard.onrender.com` 같은 주소가 생깁니다 (이름이 겹치면 뒤에 문자가 붙습니다).
+5. 배포 점검:
+
+   ```bash
+   npm run check:deploy -- https://<서비스 주소>
+   ```
+
+   키 설정, 잡알리오, Q-net, 토익 4개 항목이 모두 ✅이면 정상입니다.
+
+참고:
+
+- 무료 플랜은 15분 동안 접속이 없으면 잠들고, 다음 첫 접속은 30~60초 걸립니다. 서버 캐시도 그때 초기화됩니다.
+- Render에는 한국 리전이 없어 싱가포르 리전을 씁니다. 공공 API나 토익 사이트가 해외 IP를 막으면 `check:deploy`에서 ❌로 나타납니다.
+- `main` 브랜치에 push하면 자동으로 다시 배포됩니다.
+
+## 문서
+
+- [`ROADMAP.md`](ROADMAP.md): 개발 로드맵과 Phase별 완료 기준
+- [`docs/api-notes.md`](docs/api-notes.md): 실제 호출로 확인한 API 스펙 (필드, 코드표, 오류 형식)
+
+## 데이터 출처
+
+공공데이터포털 잡알리오 채용정보, 한국산업인력공단 Q-net, YBM 한국TOEIC위원회. 각 출처의 이용 약관을 따릅니다.
