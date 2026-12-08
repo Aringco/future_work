@@ -14,6 +14,57 @@ async function stored(page: Page) {
 
 export async function run(page: Page, check: Check): Promise<void> {
   await calendar(page, check);
+  await eventForm(page, check);
+}
+
+async function eventForm(page: Page, check: Check) {
+  const form = page.locator("#add-event");
+  const title = form.getByLabel("제목");
+  const before = ((await stored(page)).events as unknown[]).length;
+
+  // 검증: 종료일 < 시작일
+  await title.fill("E2E 스터디");
+  await form.getByLabel("시작일").fill("2026-12-20");
+  await form.getByLabel("종료일").fill("2026-12-18");
+  await form.getByRole("button", { name: "달력에 추가" }).click();
+  const err = await form.getByRole("alert").textContent().catch(() => null);
+  check("종료일 < 시작일이면 저장 안 됨", !!err?.includes("이후") && ((await stored(page)).events as unknown[]).length === before, err ?? "");
+
+  // 정상 저장
+  await form.getByLabel("종료일").fill("2026-12-22");
+  await form.getByRole("button", { name: "달력에 추가" }).click();
+  await page.waitForTimeout(600);
+  let evs = (await stored(page)).events as { id: string; title: string; start: string; end?: string; source: string }[];
+  const added = evs.find((e) => e.title === "E2E 스터디");
+  check("일정 추가 → 저장", !!added && added.start === "2026-12-20" && added.end === "2026-12-22" && added.source === "manual");
+  await page.locator("#calendar .fc-toolbar-title").waitFor();
+  check("추가한 일정이 달력에 즉시 표시", (await page.locator("#calendar .fc-daygrid-event", { hasText: "E2E 스터디" }).count()) > 0);
+  check("저장 후 폼 초기화", (await title.inputValue()) === "");
+
+  // 달력 날짜 클릭 → 시작일 채우기
+  await page.locator('#calendar td[data-date="2026-12-24"]').click({ position: { x: 10, y: 40 } });
+  await page.waitForTimeout(300);
+  check("달력 날짜 클릭 → 시작일 채움", (await form.getByLabel("시작일").inputValue()) === "2026-12-24");
+
+  // 수정: 달력 이벤트 클릭 → [수정] → 제목 변경 → 저장 (새로 생기지 않음)
+  await page.locator("#calendar .fc-daygrid-event", { hasText: "E2E 스터디" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "수정" }).click();
+  await page.waitForTimeout(300);
+  check("수정 모드: 폼에 값 로드", (await title.inputValue()) === "E2E 스터디" && (await form.getByLabel("종료일").inputValue()) === "2026-12-22");
+  await title.fill("E2E 스터디(수정)");
+  await form.getByRole("button", { name: "수정 저장" }).click();
+  await page.waitForTimeout(600);
+  evs = (await stored(page)).events;
+  check("수정 저장 → 같은 id 갱신", evs.length === before + 1 && evs.some((e) => e.id === added?.id && e.title === "E2E 스터디(수정)"), `${evs.length}개`);
+
+  // 삭제
+  await page.locator("#calendar .fc-daygrid-event", { hasText: "E2E 스터디(수정)" }).first().click();
+  await dialog.getByRole("button", { name: "삭제" }).click();
+  await dialog.getByRole("button", { name: "삭제" }).last().click();
+  await page.waitForTimeout(600);
+  evs = (await stored(page)).events;
+  check("달력에서 삭제", evs.length === before && !evs.some((e) => e.id === added?.id));
 }
 
 async function calendar(page: Page, check: Check) {

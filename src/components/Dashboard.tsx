@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarSection } from "@/components/sections/CalendarSection";
+import { EventFormSection } from "@/components/sections/EventFormSection";
 import { JobSection } from "@/components/sections/JobSection";
 import { QnetSection } from "@/components/sections/QnetSection";
 import { ToeicSection } from "@/components/sections/ToeicSection";
@@ -51,8 +52,11 @@ function DashboardSections() {
     requestAnimationFrame(() => scrollTo("calendar"));
   }, []);
   void focusCalendar;
-  void prefill;
-  void editingId;
+  // 수정 중인 이벤트가 다른 곳(다른 탭·달력)에서 삭제되면 수정 모드를 해제
+  const editingEvent = editingId ? (ud.data.events.find((e) => e.id === editingId) ?? null) : null;
+  useEffect(() => {
+    if (editingId && ud.loaded && !editingEvent) setEditingId(null);
+  }, [editingId, editingEvent, ud.loaded]);
 
   const { markJobsSeen, addJobDeadline } = ud;
   const onSeen = useCallback((ids: string[]) => markJobsSeen(ids), [markJobsSeen]);
@@ -89,9 +93,17 @@ function DashboardSections() {
         onPickDate={pickDate}
         focus={calendarFocus}
       />
-      <Section id="add-event" index={5} title="일정 추가">
-        준비 중
-      </Section>
+      <EventFormSection
+        editing={editingEvent}
+        prefill={prefill}
+        onSave={(e, mode) => {
+          ud.upsertEvent(e);
+          setEditingId(null);
+          setCalendarFocus({ date: e.start, nonce: Date.now() }); // 달력을 해당 월로 (스크롤은 하지 않음)
+          toast(mode === "edit" ? "일정을 수정했습니다." : "달력에 일정을 추가했습니다.");
+        }}
+        onCancelEdit={() => setEditingId(null)}
+      />
       <Section id="year-plan" index={6} title="연간 월별 계획">
         준비 중
       </Section>
