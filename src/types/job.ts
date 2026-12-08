@@ -20,6 +20,15 @@ export interface JobPosting {
 
 export type JobSort = "deadline" | "recent";
 
+/** 공고 첨부파일 (잡알리오 상세 API의 files[]) */
+export interface JobAttachment {
+  name: string;
+  /** alio.go.kr 다운로드 주소 */
+  url: string;
+  /** 파일명에 "직무기술서"가 들어 있으면 true */
+  jobDescription: boolean;
+}
+
 export interface JobFilters {
   keyword: string;
   regions: string[]; // workRgnLst 코드 (복수 OR)

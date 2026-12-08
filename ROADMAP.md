@@ -682,6 +682,11 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 | 테스트 설정 | `vitest.config.ts` | `vitest.config.mts` (ESM) |
 | E2E | 없음 | `playwright-core` + 로컬 Edge, `npm run e2e -- <URL> [스크린샷폴더]` |
 | 배포 | Vercel `icn1` | Render 파일럿 (`render.yaml`) |
+| ①②③ 화면 | 표 + 섹션 카드 | 아코디언 + 카드 캐러셀(한 번에 5장). 채용은 전체 기준 마감 임박순(서버에서 최대 1,000건 받아 정렬) |
+| Q-net 종목 | 등급 탭 + 고정 관심 종목 | 종목 목록 API로 검색해 관심 종목 추가(최대 10개, localStorage `savedQnetFilters.jm`) |
+| 연간 계획 | 목표 직접 입력 | 담은 일정이 그 달 `targets`(목표)로 자동 삽입·삭제, 직접 입력 목표와 별도 |
+| 채용 상세 | 원문 링크 | 잡알리오 상세 API의 첨부문서(직무기술서 우선) 목록 |
+| 테마·폰트 | 라이트, 시스템 폰트 | 라이트/다크(운영체제 따름 + 스위치), 나눔스퀘어 네오 + Noto Sans KR(영문) |
 
 ---
 

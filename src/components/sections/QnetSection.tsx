@@ -1,153 +1,214 @@
 "use client";
 
+import CancelIcon from "@mui/icons-material/Cancel";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import SearchIcon from "@mui/icons-material/Search";
+import Alert from "@mui/material/Alert";
+import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
+import Chip from "@mui/material/Chip";
+import InputAdornment from "@mui/material/InputAdornment";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
-import Tab from "@mui/material/Tab";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import Tabs from "@mui/material/Tabs";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { AccordionSection } from "@/components/ui/AccordionSection";
+import { CardCarousel } from "@/components/ui/CardCarousel";
 import { EmptyState, ErrorBox, Notice, SkeletonRows } from "@/components/ui/Feedback";
+import { InfoCard } from "@/components/ui/InfoCard";
 import { LastUpdated } from "@/components/ui/LastUpdated";
-import { Section } from "@/components/ui/Section";
-import { DEFAULT_GRADE, FAVORITE_JM, GRADES } from "@/config/qnet";
+import { MAX_JM_PER_REQUEST, NON_QNET_EXAMS } from "@/config/qnet";
 import { useApi } from "@/hooks/useApi";
 import { todayKST } from "@/lib/date";
-import { lastDate } from "@/lib/exam-kinds";
-import type { ExamSchedule } from "@/types/exam";
-import { AddButton, AddExamModal, HiddenHeadCell, RangeCell, scheduleScrollSx, scheduleTableSx, StatusBadge, type ExamCalendarBridge } from "./exam-shared";
+import { searchQnetItems } from "@/lib/sources/qnet-items-parse";
+import type { ExamSchedule, QnetItem } from "@/types/exam";
+import type { QnetFavorite } from "@/types/user-data";
+import { ExamDetailModal, nextRelevantDate, orderSchedules, rangeLine, StatusBadge, toggleExam, type ExamCalendarBridge } from "./exam-shared";
 
-type TabDef = { id: string; label: string; query: string };
+const QNET_HOME = "https://www.q-net.or.kr";
 
-const TABS: TabDef[] = [
-  ...GRADES.map((g) => ({ id: g.id, label: g.label, query: `grade=${g.id}` })),
-  ...FAVORITE_JM.map((j) => ({ id: `jm${j.jmCd}`, label: `★ ${j.label}`, query: `jmCd=${j.jmCd}` })),
-];
+export interface QnetSectionProps {
+  bridge?: ExamCalendarBridge;
+  onToast?: (msg: string) => void;
+  /** 관심 종목 (검색해서 추가한 목록) */
+  favorites: QnetFavorite[];
+  onFavoritesChange?: (list: QnetFavorite[]) => void;
+}
 
-const COLS = ["필기 접수", "필기 시험", "필기 발표", "실기 접수", "실기 시험", "최종 발표"];
+export function QnetSection(props: QnetSectionProps) {
+  return (
+    <AccordionSection id="qnet" index={2} title="국가자격 시험 일정" description="한국산업인력공단 Q-net · 종목을 검색해 관심 종목으로 추가하세요">
+      <QnetBody {...props} />
+    </AccordionSection>
+  );
+}
 
-export function QnetSection({ bridge, onToast }: { bridge?: ExamCalendarBridge; onToast?: (msg: string) => void }) {
-  const [tab, setTab] = useState<string>(DEFAULT_GRADE);
-  const [showPast, setShowPast] = useState(false);
-  const [modal, setModal] = useState<ExamSchedule | null>(null);
-  const current = TABS.find((t) => t.id === tab) ?? TABS[0];
-  const { data, meta, error, loading, reload } = useApi<ExamSchedule[]>(`/api/qnet/schedules?${current.query}`);
+/** 입력어와 관련된 Q-net 밖 시험 안내 */
+function nonQnetHints(input: string) {
+  const q = input.replace(/\s+/g, "");
+  if (q.length < 2) return [];
+  return NON_QNET_EXAMS.filter((e) => q.includes(e.keyword) || e.name.replace(/\s+/g, "").includes(q));
+}
 
+function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSectionProps) {
+  const [input, setInput] = useState("");
+  const [detail, setDetail] = useState<ExamSchedule | null>(null);
+  const itemsApi = useApi<QnetItem[]>("/api/qnet/items");
+  const query = favorites.length ? `/api/qnet/schedules?jmCd=${favorites.map((f) => f.jmCd).join(",")}` : null;
+  const { data, meta, error, loading, reload } = useApi<ExamSchedule[]>(query);
   const today = todayKST();
-  const all = data ?? [];
-  const past = all.filter((s) => (lastDate(s) ?? "9999") < today);
-  const visible = showPast ? all : all.filter((s) => !past.includes(s));
+
+  const ordered = useMemo(() => orderSchedules(data ?? [], today, (s) => nextRelevantDate(s, today)), [data, today]);
+  const hints = nonQnetHints(input);
+  const full = favorites.length >= MAX_JM_PER_REQUEST;
+
+  const addFavorite = (it: QnetItem) => {
+    if (!onFavoritesChange) return;
+    if (favorites.some((f) => f.jmCd === it.jmCd)) {
+      onToast?.(`${it.name}은(는) 이미 관심 종목입니다.`);
+      return;
+    }
+    onFavoritesChange([...favorites, { jmCd: it.jmCd, label: it.name }]);
+    onToast?.(`${it.name}을(를) 관심 종목에 추가했습니다.`);
+  };
 
   return (
-    <Section
-      id="qnet"
-      index={2}
-      title="국가기술자격 시험 일정"
-      description="한국산업인력공단 Q-net · 올해 시행 일정"
-      actions={<LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />}
-    >
-      <Tabs
-        value={tab}
-        onChange={(_, v: string) => setTab(v)}
-        aria-label="자격 등급"
-        variant="scrollable"
-        scrollButtons={false}
-        sx={{ minHeight: 40, borderBottom: 1, borderColor: "divider", "& .MuiTab-root": { minHeight: 40, py: 1, fontSize: 14 } }}
-      >
-        {TABS.map((t) => (
-          <Tab key={t.id} value={t.id} label={t.label} id={`qnet-tab-${t.id}`} aria-controls="qnet-tabpanel" />
-        ))}
-      </Tabs>
+    <>
+      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1.5 }}>
+        <LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />
+      </Box>
 
-      <Box sx={{ mt: 1.5 }} role="tabpanel" id="qnet-tabpanel" aria-labelledby={`qnet-tab-${current.id}`}>
-        {error ? (
+      <Autocomplete<QnetItem>
+        options={itemsApi.data ?? []}
+        loading={!itemsApi.data && !itemsApi.error}
+        value={null}
+        inputValue={input}
+        onInputChange={(_, v, reason) => reason !== "reset" && setInput(v)}
+        onChange={(_, it) => {
+          if (it) addFavorite(it);
+          setInput("");
+        }}
+        filterOptions={(opts, { inputValue }) => searchQnetItems(opts, inputValue, 30)}
+        getOptionLabel={(o) => o.name}
+        isOptionEqualToValue={(a, b) => a.jmCd === b.jmCd}
+        disabled={full || !onFavoritesChange}
+        noOptionsText={input.trim() ? "Q-net에 해당 종목이 없습니다" : "종목명을 입력하세요"}
+        loadingText="종목 목록을 불러오는 중…"
+        renderOption={(p, o) => {
+          const { key, ...rest } = p as typeof p & { key: string };
+          return (
+            <Box component="li" key={key} {...rest} sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
+              <span>{o.name}</span>
+              <Typography component="span" variant="caption" color="text.secondary">
+                {[o.series, o.professional ? "국가전문" : "국가기술"].filter(Boolean).join(" · ")}
+              </Typography>
+            </Box>
+          );
+        }}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            label={full ? `관심 종목은 ${MAX_JM_PER_REQUEST}개까지` : "자격 종목 검색"}
+            placeholder="예: 정보처리기사, 전기기사, 공인중개사"
+            slotProps={{
+              ...params.slotProps,
+              input: {
+                ...params.slotProps.input,
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+        )}
+      />
+      {itemsApi.error && (
+        <Typography variant="caption" color="error" component="p" sx={{ mt: 0.5 }}>
+          종목 목록을 불러오지 못했습니다: {itemsApi.error}
+        </Typography>
+      )}
+
+      {hints.length > 0 && (
+        <Alert severity="info" variant="outlined" sx={{ mt: 1.5 }}>
+          {hints.map((h) => (
+            <Box key={h.name}>
+              <strong>{h.name}</strong>은(는) {h.agency} 시행 시험이라 Q-net에서 조회할 수 없습니다.{" "}
+              <Link href={h.url} target="_blank" rel="noopener noreferrer" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+                공식 사이트 <OpenInNewIcon sx={{ fontSize: 12 }} />
+              </Link>
+            </Box>
+          ))}
+          <Box sx={{ mt: 0.5, color: "text.secondary" }}>일정은 아래 ⑤ 일정 추가에서 직접 입력할 수 있습니다.</Box>
+        </Alert>
+      )}
+
+      <Stack direction="row" useFlexGap aria-label="관심 종목" sx={{ mt: 1.5, flexWrap: "wrap", gap: 1, alignItems: "center" }}>
+        <Typography variant="body2" color="text.secondary">
+          관심 종목
+        </Typography>
+        {favorites.length === 0 && (
+          <Typography variant="body2" color="text.secondary">
+            없음 — 위에서 검색해 추가하세요
+          </Typography>
+        )}
+        {favorites.map((f) => (
+          <Chip
+            key={f.jmCd}
+            label={f.label}
+            color="primary"
+            variant="outlined"
+            size="small"
+            onDelete={onFavoritesChange ? () => onFavoritesChange(favorites.filter((x) => x.jmCd !== f.jmCd)) : undefined}
+            deleteIcon={<CancelIcon aria-label={`${f.label} 관심 종목에서 삭제`} />}
+          />
+        ))}
+      </Stack>
+
+      <Box sx={{ mt: 2 }}>
+        {!query ? null : error ? (
           <ErrorBox message={error} onRetry={() => reload()} />
         ) : !data ? (
           <SkeletonRows rows={3} />
-        ) : all.length === 0 ? (
-          <EmptyState>공개된 일정이 없습니다.</EmptyState>
+        ) : ordered.length === 0 ? (
+          <EmptyState>관심 종목의 올해 시험 일정이 없습니다.</EmptyState>
         ) : (
-          <>
-            {visible.length === 0 ? (
-              <EmptyState>올해 남은 회차가 없습니다. 내년 일정은 공개되면 자동으로 표시됩니다.</EmptyState>
-            ) : (
-              <Box sx={{ ...scheduleScrollSx, opacity: loading ? 0.5 : 1 }}>
-                <Table size="small" sx={{ ...scheduleTableSx, minWidth: 896 }}>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell scope="col">회차</TableCell>
-                      {COLS.map((c) => (
-                        <TableCell key={c} scope="col">
-                          {c}
-                        </TableCell>
-                      ))}
-                      <HiddenHeadCell scope="col">달력</HiddenHeadCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {visible.map((s) => {
-                      const isPast = past.includes(s);
-                      return (
-                        <TableRow key={s.key} sx={{ "& > *": { color: isPast ? "text.secondary" : "#334155" } }}>
-                          <TableCell component="th" scope="row" sx={{ fontWeight: 500 }}>
-                            <Box sx={{ color: isPast ? undefined : "text.primary" }}>{s.name}</Box>
-                            <Box sx={{ mt: 0.5 }}>
-                              <StatusBadge schedule={s} today={today} />
-                            </Box>
-                          </TableCell>
-                          <TableCell>
-                            <RangeCell ranges={s.dates.writtenRegistration} extra={s.dates.writtenAdditionalRegistration} today={today} />
-                          </TableCell>
-                          <TableCell>
-                            <RangeCell ranges={s.dates.writtenExam} today={today} />
-                          </TableCell>
-                          <TableCell>
-                            <RangeCell ranges={s.dates.writtenResult} today={today} />
-                          </TableCell>
-                          <TableCell>
-                            <RangeCell ranges={s.dates.practicalRegistration} extra={s.dates.practicalAdditionalRegistration} today={today} />
-                          </TableCell>
-                          <TableCell>
-                            <RangeCell ranges={s.dates.practicalExam} today={today} />
-                          </TableCell>
-                          <TableCell>
-                            <RangeCell ranges={s.dates.finalResult} today={today} />
-                          </TableCell>
-                          <TableCell align="right">
-                            <AddButton schedule={s} bridge={bridge} onOpen={setModal} />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </Box>
-            )}
-            <Stack direction="row" useFlexGap sx={{ mt: 1.5, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
-              {past.length > 0 ? (
-                <Link component="button" type="button" underline="hover" variant="body2" onClick={() => setShowPast((v) => !v)}>
-                  {showPast ? "지난 회차 숨기기" : `지난 회차 ${past.length}개 보기`}
-                </Link>
-              ) : (
-                <span />
-              )}
-              <Typography variant="caption" color="text.secondary">
-                “추가”는 빈자리 추가접수 기간입니다.
-              </Typography>
-            </Stack>
-          </>
+          <CardCarousel
+            label="자격 시험 회차"
+            items={ordered}
+            getKey={(x) => x.s.key}
+            renderCard={({ s, past }) => {
+              const plan = s.name.includes(" · ") ? s.name.split(" · ").slice(1).join(" · ") : undefined;
+              return (
+                <InfoCard
+                  title={s.category ?? s.name}
+                  subtitle={plan}
+                  dimmed={past}
+                  badges={<StatusBadge schedule={s} today={today} />}
+                  lines={[
+                    rangeLine("필기 접수", s.dates.writtenRegistration, today),
+                    rangeLine("필기 시험", s.dates.writtenExam, today),
+                    rangeLine("실기 접수", s.dates.practicalRegistration, today),
+                    rangeLine("실기 시험", s.dates.practicalExam, today),
+                    rangeLine("최종 발표", s.dates.finalResult, today),
+                  ]}
+                  added={bridge ? bridge.addedKinds(s.key).size > 0 : undefined}
+                  onToggle={bridge ? () => onToast?.(toggleExam(bridge, s)) : undefined}
+                  onDetail={() => setDetail(s)}
+                />
+              );
+            }}
+          />
         )}
-        <Box sx={{ mt: 1.5 }}>
-          <Notice tone="sky">Q-net API는 올해 시행 일정만 제공합니다. 다음 해 일정은 공단이 공고하면 자동으로 반영됩니다.</Notice>
-        </Box>
       </Box>
 
-      <AddExamModal schedule={modal} bridge={bridge} onClose={() => setModal(null)} onDone={(m) => onToast?.(m)} />
-    </Section>
+      <Box sx={{ mt: 1.5 }}>
+        <Notice tone="sky">Q-net은 올해 시행 일정만 제공합니다. 끝난 회차는 흐리게 뒤쪽에 표시되고, 다음 해 일정은 공단이 공고하면 자동으로 반영됩니다.</Notice>
+      </Box>
+
+      <ExamDetailModal schedule={detail} today={today} link={{ href: QNET_HOME, label: "Q-net 바로가기" }} onClose={() => setDetail(null)} />
+    </>
   );
 }

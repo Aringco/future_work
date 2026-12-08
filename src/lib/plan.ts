@@ -1,5 +1,45 @@
 import { overlapsMonth } from "@/lib/date";
-import type { MonthlyPlan, PlanItem, UserEvent } from "@/types/user-data";
+import type { ExamDateKind, ExamSchedule } from "@/types/exam";
+import type { JobPosting } from "@/types/job";
+import type { MonthlyPlan, PlanItem, PlanTarget, UserEvent } from "@/types/user-data";
+
+/** 채용공고의 목표·이벤트 연결 키 (이벤트 sourceKey `job:{id}:deadline`의 접두사) */
+export function jobTargetKey(jobId: string): string {
+  return `job:${jobId}`;
+}
+
+function examShortName(s: ExamSchedule): string {
+  if (s.source === "toeic") return `토익 ${s.name.replace(/\s*TOEIC$/, "")}`;
+  return s.category || s.name;
+}
+
+/**
+ * 담은 시험 → 월 목표. 시험일이 있는 달에 넣는다.
+ * Q-net은 필기·실기 시험이 다른 달일 수 있어 각각 만든다 (같은 날이면 하나로).
+ */
+export function examTargets(s: ExamSchedule, kinds: ExamDateKind[]): PlanTarget[] {
+  const name = examShortName(s);
+  if (s.source === "toeic") {
+    const exam = s.dates.exam?.[0];
+    return exam && kinds.includes("exam") ? [{ key: s.key, text: `${name} 응시`, date: exam.start, source: "toeic" }] : [];
+  }
+  const written = kinds.includes("writtenExam") ? s.dates.writtenExam?.[0] : undefined;
+  const practical = kinds.includes("practicalExam") ? s.dates.practicalExam?.[0] : undefined;
+  if (written && practical && written.start === practical.start) return [{ key: s.key, text: `${name} 시험`, date: written.start, source: "qnet" }];
+  const out: PlanTarget[] = [];
+  if (written) out.push({ key: s.key, text: `${name} 필기`, date: written.start, source: "qnet" });
+  if (practical) out.push({ key: s.key, text: `${name} 실기`, date: practical.start, source: "qnet" });
+  return out;
+}
+
+export function jobTarget(job: JobPosting): PlanTarget | null {
+  if (!job.deadline) return null;
+  return { key: jobTargetKey(job.id), text: `${job.institution || job.title} 지원`, date: job.deadline, source: "job" };
+}
+
+export function isEmptyPlan(p: MonthlyPlan): boolean {
+  return !p.goal?.trim() && p.items.length === 0 && !p.memo?.trim() && !p.targets?.length;
+}
 
 export const PLAN_ITEM_MAX = 500;
 export const GOAL_MAX = 200;

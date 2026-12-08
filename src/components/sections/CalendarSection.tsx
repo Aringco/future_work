@@ -88,7 +88,7 @@ export function CalendarSection({ events, loaded, onEdit, onDelete, onPickDate, 
               sx={{ m: 0 }}
               control={<Checkbox size="small" sx={{ p: 0.5 }} checked={!hidden.has(s)} onChange={() => toggleSource(s)} />}
               label={
-                <Box component="span" sx={{ fontSize: 14, color: "#334155" }}>
+                <Box component="span" sx={{ fontSize: 14, color: "var(--app-text)" }}>
                   {SOURCE_LABEL[s]}{" "}
                   <Box component="span" sx={{ fontSize: 12, color: "text.secondary" }}>
                     {counts[s]}
@@ -98,7 +98,7 @@ export function CalendarSection({ events, loaded, onEdit, onDelete, onPickDate, 
             />
           ))}
         </Box>
-        <Box component="ul" aria-label="색상 범례" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", columnGap: 1.5, rowGap: 0.5, fontSize: 12, color: "#475569" }}>
+        <Box component="ul" aria-label="색상 범례" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", columnGap: 1.5, rowGap: 0.5, fontSize: 12, color: "var(--app-text-muted)" }}>
           {CATEGORY_ORDER.map((c) => (
             <Box component="li" key={c} sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
               <ColorDot color={CATEGORY_META[c].color} />
@@ -113,7 +113,7 @@ export function CalendarSection({ events, loaded, onEdit, onDelete, onPickDate, 
       </div>
 
       <Box sx={{ mt: 2.5 }}>
-        <Typography component="h3" sx={{ fontSize: 14, fontWeight: 700, color: "#1e293b" }}>
+        <Typography component="h3" sx={{ fontSize: 14, fontWeight: 700, color: "var(--app-text-strong)" }}>
           다가오는 일정 ({UPCOMING_DAYS}일 이내)
         </Typography>
         {!loaded ? null : upcoming.length === 0 ? (
@@ -121,17 +121,17 @@ export function CalendarSection({ events, loaded, onEdit, onDelete, onPickDate, 
             <EmptyState>다가오는 일정이 없습니다. 위 시험 일정에서 [담기]를 누르거나 아래에서 직접 추가하세요.</EmptyState>
           </Box>
         ) : (
-          <Box component="ul" sx={{ listStyle: "none", m: 0, mt: 1, p: 0, "& > li + li": { borderTop: 1, borderColor: "#f1f5f9" } }}>
+          <Box component="ul" sx={{ listStyle: "none", m: 0, mt: 1, p: 0, "& > li + li": { borderTop: 1, borderColor: "var(--app-border-soft)" } }}>
             {upcoming.map((e) => {
               const ongoing = e.start <= today;
               return (
                 <li key={e.id}>
-                  <ButtonBase onClick={() => setSelectedId(e.id)} sx={{ width: "100%", justifyContent: "flex-start", gap: 1.5, py: 1, px: 0.5, borderRadius: 1, textAlign: "left", "&:hover": { bgcolor: "#f8fafc" } }}>
+                  <ButtonBase onClick={() => setSelectedId(e.id)} sx={{ width: "100%", justifyContent: "flex-start", gap: 1.5, py: 1, px: 0.5, borderRadius: 1, textAlign: "left", "&:hover": { bgcolor: "var(--app-subtle)" } }}>
                     <Box sx={{ width: 64, flexShrink: 0 }}>
                       <Badge tone={ongoing ? "green" : daysUntil(e.start, today) <= 3 ? "red" : "brand"}>{ongoing ? "진행 중" : dDayLabel(e.start, today)}</Badge>
                     </Box>
                     <ColorDot color={eventColor(e)} />
-                    <Box component="span" sx={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 14, color: "#1e293b" }}>
+                    <Box component="span" sx={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 14, color: "var(--app-text-strong)" }}>
                       {e.title}
                     </Box>
                     <Box component="span" sx={{ flexShrink: 0, fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
@@ -153,7 +153,7 @@ export function CalendarSection({ events, loaded, onEdit, onDelete, onPickDate, 
           selected &&
           (confirmDelete ? (
             <>
-              <Typography variant="body2" sx={{ mr: "auto", color: "#b91c1c" }}>
+              <Typography variant="body2" sx={{ mr: "auto", color: "var(--app-danger-text)" }}>
                 이 일정을 삭제할까요?
               </Typography>
               <Button onClick={() => setConfirmDelete(false)}>취소</Button>

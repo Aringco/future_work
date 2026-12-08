@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { USER_DEFAULT_FILTERS } from "@/config/job-filters";
 import { filtersFromLocation, filtersFromQuery, filtersToQuery } from "@/lib/job-query";
-import { buildJobalioParams, parseJobalioList, sortJobs, toJobPosting } from "@/lib/sources/jobalio-parse";
+import { buildJobalioParams, parseJobalioFiles, parseJobalioList, sortJobs, toJobPosting } from "@/lib/sources/jobalio-parse";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", name), "utf8");
 const TODAY = "2026-12-08";
@@ -121,5 +121,14 @@ describe("sortJobs (페이지 내 정렬)", () => {
   it("recent: 공고 시작일 최신순", () => {
     const sorted = sortJobs([mk("1", null, true, "2026-12-01"), mk("2", null, true, "2026-12-07"), mk("3", null, true, "2026-12-03")], "recent");
     expect(sorted.map((j) => j.id)).toEqual(["2", "3", "1"]);
+  });
+});
+
+describe("공고 첨부파일 (jobalio-detail.json)", () => {
+  it("파일명·다운로드 주소, 직무기술서 표시", () => {
+    const files = parseJobalioFiles(readFileSync(join(__dirname, "fixtures", "jobalio-detail.json"), "utf8"));
+    expect(files.length).toBe(3);
+    expect(files.every((f) => f.url.startsWith("https://"))).toBe(true);
+    expect(files.filter((f) => f.jobDescription).map((f) => f.name)).toEqual(["(첨부1) 청소원 직무기술서.hwp"]);
   });
 });

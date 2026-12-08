@@ -7,8 +7,8 @@ import { theme } from "@/theme";
 
 export function ThemeRegistry({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <ThemeProvider theme={theme} defaultMode="system">
+      <CssBaseline enableColorScheme />
       {children}
     </ThemeProvider>
   );

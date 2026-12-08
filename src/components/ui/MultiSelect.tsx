@@ -48,7 +48,7 @@ export function MultiSelect({ label, options, value, onChange }: MultiSelectProp
         value={value}
         onChange={handle}
         renderValue={summary}
-        sx={value.length ? { bgcolor: "#eef2ff", "& .MuiOutlinedInput-notchedOutline": { borderColor: "primary.light" } } : { bgcolor: "#fff" }}
+        sx={value.length ? { bgcolor: "var(--app-brand-soft)", "& .MuiOutlinedInput-notchedOutline": { borderColor: "primary.light" } } : { bgcolor: "background.paper" }}
         MenuProps={{ slotProps: { paper: { sx: { maxHeight: 320 } } } }}
       >
         <ListSubheader sx={{ lineHeight: "32px", fontSize: 12 }}>복수 선택 시 하나라도 해당</ListSubheader>

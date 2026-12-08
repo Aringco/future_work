@@ -34,7 +34,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             icon={false}
             variant="filled"
             severity={t.tone === "error" ? "error" : "info"}
-            sx={{ pointerEvents: "auto", maxWidth: 448, py: 0.25, fontWeight: 500, boxShadow: 6, ...(t.tone === "info" && { bgcolor: "#0f172a" }) }}
+            sx={{ pointerEvents: "auto", maxWidth: 448, py: 0.25, fontWeight: 500, boxShadow: 6, ...(t.tone === "info" && { bgcolor: "var(--app-toast-info)" }) }}
           >
             {t.message}
           </Alert>

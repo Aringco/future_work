@@ -89,7 +89,7 @@ export function EventFormSection({ editing, prefill, onSave, onCancelEdit }: Eve
     <Section id="add-event" index={5} title={editing ? "일정 수정" : "일정 추가"} description={editing ? undefined : "시험 준비, 스터디, 개인 일정 등을 달력에 추가합니다"}>
       <Box component="form" onSubmit={submit} noValidate sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
         {editing && (
-          <Alert severity="info" icon={false} role="note" sx={{ ...FULL, bgcolor: "#eef2ff", color: "#4338ca", py: 0 }}>
+          <Alert severity="info" icon={false} role="note" sx={{ ...FULL, bgcolor: "var(--app-brand-soft)", color: "var(--app-brand-text)", py: 0 }}>
             <strong>“{editing.title}”</strong> 수정 중 · 출처: {SOURCE_LABEL[editing.source]}
             {locked && " · 담아 온 일정은 날짜와 분류를 바꿀 수 없습니다."}
           </Alert>
@@ -118,7 +118,7 @@ export function EventFormSection({ editing, prefill, onSave, onCancelEdit }: Eve
         </TextField>
 
         <Box component="fieldset" sx={{ minWidth: 0, border: 0, m: 0, p: 0 }}>
-          <Typography component="legend" variant="body2" sx={{ mb: 0.5, fontWeight: 500, color: "#334155" }}>
+          <Typography component="legend" variant="body2" sx={{ mb: 0.5, fontWeight: 500, color: "var(--app-text)" }}>
             색상
           </Typography>
           <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
@@ -198,7 +198,7 @@ function ColorSwatch({ label, color, selected, onSelect, isDefault }: { label: s
       aria-pressed={selected}
       title={label}
       onClick={onSelect}
-      sx={{ width: 28, height: 28, borderRadius: "50%", border: 2, borderColor: selected ? "#0f172a" : "transparent", bgcolor: color, color: "#fff", fontSize: 10, fontWeight: 700 }}
+      sx={{ width: 28, height: 28, borderRadius: "50%", border: 2, borderColor: selected ? "text.primary" : "transparent", bgcolor: color, color: "#FFFFFF", fontSize: 10, fontWeight: 700 }}
     >
       {isDefault ? "기본" : selected ? "✓" : ""}
     </ButtonBase>

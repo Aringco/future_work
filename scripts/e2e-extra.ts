@@ -1,6 +1,6 @@
 /**
  * e2e-smoke.ts에서 이어서 실행하는 섹션별 검사 (달력·일정 추가·연간 계획).
- * 전제: e2e-smoke가 토익 첫 회차(제584회: 정기 접수 10.12~11.16, 시험 11.29, 성적 발표 12.08)를 담아 둔 상태.
+ * 전제: e2e-smoke가 다가오는 토익 첫 회차(정기 접수·시험·성적 발표)를 담아 둔 상태.
  */
 import type { Page } from "playwright-core";
 
@@ -32,7 +32,7 @@ async function yearPlan(page: Page, check: Check) {
   check("이번 달 강조", (await cur.textContent())?.includes("이번 달") ?? false);
 
   // 목표 + 할 일 2개 추가 → 1개 완료 → 진행률 50%
-  await cur.getByLabel(`${mm}월 목표`).fill("E2E 목표");
+  await cur.getByRole("textbox", { name: `${mm}월 목표`, exact: true }).fill("E2E 목표");
   const draft = cur.getByLabel(`${mm}월 할 일 추가`);
   await draft.fill("할 일 A");
   await draft.press("Enter");
@@ -54,19 +54,28 @@ async function yearPlan(page: Page, check: Check) {
   plan = (await stored(page)).plans?.[curKey];
   check("할 일 삭제", plan?.items.length === 1 && plan.items[0].text === "할 일 A");
 
-  // 시험·접수 요약 → 달력 이동 (담아 둔 토익 접수·시험이 있는 달)
-  const events = (await stored(page)).events as { title: string; start: string; category: string }[];
-  const exam = events.find((e) => e.category === "exam" && e.start.startsWith(String(yy)));
+  // 담아 둔 토익 시험: 해당 달 카드에 목표 칩 + 시험·접수 요약 → 달력 이동
+  const events = (await stored(page)).events as { title: string; start: string; category: string; source: string }[];
+  const exam = events.find((e) => e.category === "exam" && e.source === "toeic");
   if (exam) {
+    const ey = Number(exam.start.slice(0, 4));
     const m = Number(exam.start.slice(5, 7));
-    const summary = sec.locator(`article[aria-labelledby="plan-${exam.start.slice(0, 7)}"]`).getByRole("button", { name: /시험·접수 일정 \d+건/ });
+    if (ey !== yy) await sec.getByRole("button", { name: ey > yy ? "다음 연도" : "이전 연도" }).click();
+    const card = sec.locator(`article[aria-labelledby="plan-${exam.start.slice(0, 7)}"]`);
+    const targets = card.getByRole("list", { name: `${m}월 목표 일정` });
+    check("담은 시험이 해당 달 목표로 표시", (await targets.textContent())?.includes("토익") ?? false, (await targets.textContent().catch(() => "")) ?? "");
+    const summary = card.getByRole("button", { name: /시험·접수 일정 \d+건/ });
     check("월 카드에 시험·접수 요약", (await summary.count()) === 1);
     await summary.click();
     await page.waitForTimeout(800);
     const title = await page.locator("#calendar .fc-toolbar-title").textContent();
-    check("요약 클릭 → 달력 해당 월로 이동", !!title?.includes(`${yy}년 ${m}월`), title ?? "");
+    check("요약 클릭 → 달력 해당 월로 이동", !!title?.includes(`${ey}년 ${m}월`), title ?? "");
+    if (ey !== yy) {
+      await sec.scrollIntoViewIfNeeded();
+      await sec.getByRole("button", { name: ey > yy ? "이전 연도" : "다음 연도" }).click();
+    }
   } else {
-    check("월 카드에 시험·접수 요약", false, "올해 담은 시험 일정 없음");
+    check("담은 시험이 해당 달 목표로 표시", false, "담은 토익 시험 없음");
   }
 
   // JSON 내보내기

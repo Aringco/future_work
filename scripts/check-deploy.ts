@@ -24,8 +24,13 @@ const checks: Check[] = [
     verify: (b) => (typeof (b.data as { total?: number })?.total === "number" ? null : "응답 형식이 다릅니다"),
   },
   {
+    name: "Q-net 종목 목록 (검색)",
+    path: "/api/qnet/items",
+    verify: (b) => (Array.isArray(b.data) && b.data.length > 100 ? null : "종목 목록이 비어 있습니다"),
+  },
+  {
     name: "Q-net 자격 일정",
-    path: "/api/qnet/schedules?grade=E",
+    path: "/api/qnet/schedules?jmCd=1320",
     verify: (b) => (Array.isArray(b.data) ? null : "응답 형식이 다릅니다"),
   },
   {

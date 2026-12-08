@@ -1,5 +1,87 @@
 /* 전역 스타일: 리셋·폰트·색상은 MUI CssBaseline + theme(src/theme.ts)이 담당한다. */
 
+/*
+ * MUI 팔레트 밖에서 쓰는 앱 색상. 라이트가 기본이고 html.dark(MUI colorSchemeSelector "class")에서 바뀐다.
+ * 컴포넌트 sx에서는 "var(--app-...)"로 쓴다.
+ */
+:root {
+  --app-subtle: #f8fafc;
+  --app-border-soft: #f1f5f9;
+  --app-border: #e2e8f0;
+  --app-border-strong: #cbd5e1;
+  --app-text-strong: #1e293b;
+  --app-text: #334155;
+  --app-text-muted: #475569;
+  --app-brand-soft: #eef2ff;
+  --app-brand-soft-hover: #e0e7ff;
+  --app-brand-text: #4338ca;
+  --app-success-text: #047857;
+  --app-danger-text: #b91c1c;
+  --app-danger-soft: #fef2f2;
+  --app-appbar: rgba(255, 255, 255, 0.9);
+  --app-current-month: rgba(238, 242, 255, 0.4);
+  --app-ring: #6366f1;
+  --app-toast-info: #0f172a;
+  --app-shadow: rgba(15, 23, 42, 0.04);
+  --app-shadow-hover: rgba(15, 23, 42, 0.08);
+  --app-sunday: #dc2626;
+  --app-saturday: #2563eb;
+
+  --badge-neutral-bg: #f1f5f9;
+  --badge-neutral-fg: #334155;
+  --badge-brand-bg: #eef2ff;
+  --badge-brand-fg: #4338ca;
+  --badge-green-bg: #ecfdf5;
+  --badge-green-fg: #047857;
+  --badge-amber-bg: #fffbeb;
+  --badge-amber-fg: #92400e;
+  --badge-red-bg: #fef2f2;
+  --badge-red-fg: #b91c1c;
+  --badge-sky-bg: #f0f9ff;
+  --badge-sky-fg: #0369a1;
+  --badge-violet-bg: #f5f3ff;
+  --badge-violet-fg: #6d28d9;
+}
+
+html.dark {
+  --app-subtle: #16213a;
+  --app-border-soft: #1e2a42;
+  --app-border: #2a3650;
+  --app-border-strong: #3b4a66;
+  --app-text-strong: #f1f5f9;
+  --app-text: #cbd5e1;
+  --app-text-muted: #a3b1c6;
+  --app-brand-soft: rgba(99, 102, 241, 0.18);
+  --app-brand-soft-hover: rgba(99, 102, 241, 0.3);
+  --app-brand-text: #c7d2fe;
+  --app-success-text: #6ee7b7;
+  --app-danger-text: #fca5a5;
+  --app-danger-soft: rgba(239, 68, 68, 0.12);
+  --app-appbar: rgba(11, 18, 32, 0.85);
+  --app-current-month: rgba(99, 102, 241, 0.1);
+  --app-ring: #818cf8;
+  --app-toast-info: #334155;
+  --app-shadow: rgba(0, 0, 0, 0.3);
+  --app-shadow-hover: rgba(0, 0, 0, 0.45);
+  --app-sunday: #f87171;
+  --app-saturday: #60a5fa;
+
+  --badge-neutral-bg: rgba(148, 163, 184, 0.16);
+  --badge-neutral-fg: #cbd5e1;
+  --badge-brand-bg: rgba(99, 102, 241, 0.22);
+  --badge-brand-fg: #c7d2fe;
+  --badge-green-bg: rgba(16, 185, 129, 0.16);
+  --badge-green-fg: #6ee7b7;
+  --badge-amber-bg: rgba(245, 158, 11, 0.16);
+  --badge-amber-fg: #fcd34d;
+  --badge-red-bg: rgba(239, 68, 68, 0.16);
+  --badge-red-fg: #fca5a5;
+  --badge-sky-bg: rgba(14, 165, 233, 0.16);
+  --badge-sky-fg: #7dd3fc;
+  --badge-violet-bg: rgba(139, 92, 246, 0.2);
+  --badge-violet-fg: #c4b5fd;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -11,17 +93,24 @@ section[id] {
 
 /* FullCalendar 테마 (v6는 자체 CSS를 자동 주입하므로 변수만 조정) */
 .career-calendar {
-  --fc-border-color: #e2e8f0;
-  --fc-today-bg-color: #eef2ff;
-  --fc-button-bg-color: #ffffff;
-  --fc-button-border-color: #cbd5e1;
-  --fc-button-text-color: #334155;
-  --fc-button-hover-bg-color: #f8fafc;
-  --fc-button-hover-border-color: #cbd5e1;
-  --fc-button-active-bg-color: #eef2ff;
-  --fc-button-active-border-color: #6366f1;
+  --fc-border-color: var(--app-border);
+  --fc-today-bg-color: var(--app-brand-soft);
+  --fc-page-bg-color: var(--mui-palette-background-paper);
+  --fc-neutral-bg-color: var(--app-subtle);
+  --fc-list-event-hover-bg-color: var(--app-subtle);
+  --fc-button-bg-color: var(--mui-palette-background-paper);
+  --fc-button-border-color: var(--app-border-strong);
+  --fc-button-text-color: var(--app-text);
+  --fc-button-hover-bg-color: var(--app-subtle);
+  --fc-button-hover-border-color: var(--app-border-strong);
+  --fc-button-active-bg-color: var(--app-brand-soft);
+  --fc-button-active-border-color: var(--app-ring);
   --fc-event-border-color: transparent;
   --fc-small-font-size: 0.75rem;
+}
+.career-calendar .fc .fc-button-primary:not(:disabled).fc-button-active,
+.career-calendar .fc .fc-button-primary:not(:disabled):active {
+  color: var(--app-brand-text);
 }
 .career-calendar .fc .fc-toolbar-title {
   font-size: 1.125rem;
@@ -37,17 +126,17 @@ section[id] {
 }
 .career-calendar .fc .fc-col-header-cell-cushion,
 .career-calendar .fc .fc-daygrid-day-number {
-  color: #475569;
+  color: var(--app-text-muted);
   font-size: 0.8125rem;
   text-decoration: none;
 }
 .career-calendar .fc .fc-day-sun .fc-col-header-cell-cushion,
 .career-calendar .fc .fc-day-sun .fc-daygrid-day-number {
-  color: #dc2626;
+  color: var(--app-sunday);
 }
 .career-calendar .fc .fc-day-sat .fc-col-header-cell-cushion,
 .career-calendar .fc .fc-day-sat .fc-daygrid-day-number {
-  color: #2563eb;
+  color: var(--app-saturday);
 }
 .career-calendar .fc .fc-event,
 .career-calendar .fc .fc-daygrid-day {
@@ -68,7 +157,7 @@ section[id] {
 }
 
 :focus-visible {
-  outline: 2px solid #6366f1;
+  outline: 2px solid var(--app-ring);
   outline-offset: 2px;
 }
 

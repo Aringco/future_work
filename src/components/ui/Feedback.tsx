@@ -35,7 +35,7 @@ export function ErrorBox({ title = "데이터를 불러오지 못했습니다", 
     <Alert
       severity="error"
       variant="outlined"
-      sx={{ bgcolor: "#fef2f2", "& .MuiAlert-message": { minWidth: 0, wordBreak: "keep-all" } }}
+      sx={{ bgcolor: "var(--app-danger-soft)", "& .MuiAlert-message": { minWidth: 0, wordBreak: "keep-all" } }}
       action={
         onRetry && (
           <Button size="sm" variant="danger" onClick={onRetry}>
@@ -52,7 +52,7 @@ export function ErrorBox({ title = "데이터를 불러오지 못했습니다", 
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return (
-    <Box sx={{ border: "1px dashed #cbd5e1", borderRadius: 2, px: 2, py: 4, textAlign: "center" }}>
+    <Box sx={{ border: "1px dashed var(--app-border-strong)", borderRadius: 2, px: 2, py: 4, textAlign: "center" }}>
       <Typography variant="body2" color="text.secondary">
         {children}
       </Typography>

@@ -8,7 +8,7 @@ import { emptyUserData } from "@/lib/storage/schema";
 import type { UserDataStore } from "@/lib/storage/store";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { JobPosting } from "@/types/job";
-import type { MonthlyPlan, UserData, UserEvent } from "@/types/user-data";
+import type { MonthlyPlan, QnetFavorite, UserData, UserEvent } from "@/types/user-data";
 
 export interface UserDataApi {
   data: UserData;
@@ -25,10 +25,13 @@ export interface UserDataApi {
   removeExam: (scheduleKey: string) => number;
   addedKinds: (scheduleKey: string) => ReadonlySet<ExamDateKind>;
   addJobDeadline: (job: JobPosting) => boolean;
+  removeJobDeadline: (jobId: string) => void;
   isJobDeadlineAdded: (jobId: string) => boolean;
   markJobsSeen: (ids: string[]) => void;
   setPlan: (month: string, plan: MonthlyPlan) => void;
   importData: (incoming: UserData, mode: "merge" | "replace") => void;
+  /** Q-net 관심 종목 저장 (null이면 기본값으로) */
+  setQnetFavorites: (list: QnetFavorite[] | null) => void;
 }
 
 const UserDataContext = createContext<UserDataApi | null>(null);
@@ -115,10 +118,17 @@ export function UserDataProvider({ children, store: injected }: { children: Reac
         apply(r.data);
         return r.added;
       },
+      removeJobDeadline: (id) => apply(ops.removeJobDeadline(dataRef.current, id)),
       isJobDeadlineAdded: (id) => data.events.some((e) => e.sourceKey === ops.jobDeadlineKey(id)),
       markJobsSeen: (ids) => apply(ops.markJobsSeen(dataRef.current, ids)),
       setPlan: (month, plan) => apply(ops.setPlan(dataRef.current, month, plan)),
       importData: (incoming, mode) => apply(mode === "replace" ? incoming : mergeUserData(dataRef.current, incoming)),
+      setQnetFavorites: (list) => {
+        const cur = dataRef.current;
+        const { jm: _old, ...rest } = cur.savedQnetFilters ?? {};
+        void _old;
+        apply({ ...cur, savedQnetFilters: list ? { ...rest, jm: list } : rest });
+      },
     }),
     [data, loaded, warning, initialSeenJobIds, apply],
   );

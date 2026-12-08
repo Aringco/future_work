@@ -1,18 +1,15 @@
 "use client";
 
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Box from "@mui/material/Box";
-import Checkbox from "@mui/material/Checkbox";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Stack from "@mui/material/Stack";
-import TableCell, { type TableCellProps } from "@mui/material/TableCell";
+import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
-import { srOnly } from "@/components/ui/a11y";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import type { InfoLine } from "@/components/ui/InfoCard";
 import { Modal } from "@/components/ui/Modal";
 import { formatRange, isWithin, type DateRange } from "@/lib/date";
-import { DEFAULT_ADD_KINDS, KIND_LABEL, QNET_KIND_ORDER, TOEIC_KIND_ORDER, scheduleStatus } from "@/lib/exam-kinds";
+import { DEFAULT_ADD_KINDS, KIND_LABEL, lastDate, QNET_KIND_ORDER, TOEIC_KIND_ORDER, scheduleStatus } from "@/lib/exam-kinds";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 
 /** 시험 섹션 ↔ 사용자 달력 연결 */
@@ -23,51 +20,46 @@ export interface ExamCalendarBridge {
   onRemove: (scheduleKey: string) => number;
 }
 
-/** 일정 표 공통 스타일 */
-export const scheduleTableSx = {
-  minWidth: 0,
-  "& th, & td": { fontSize: 14, verticalAlign: "top", px: 1, py: 1.25 },
-  "& th:first-of-type, & td:first-of-type": { pl: { xs: 2.5, sm: 0 } },
-  "& th:last-of-type, & td:last-of-type": { pr: { xs: 2.5, sm: 0 } },
-  "& thead th": { fontSize: 12, fontWeight: 500, color: "text.secondary", py: 1 },
-} as const;
-
-/** 표 컨테이너: 모바일에서는 섹션 패딩까지 꽉 채워 가로 스크롤 */
-export const scheduleScrollSx = { position: "relative", mx: { xs: -2.5, sm: 0 }, overflowX: "auto" } as const;
-
-/** 스크린리더 전용 헤더 셀 */
-export function HiddenHeadCell({ children, ...rest }: TableCellProps) {
-  return (
-    <TableCell {...rest}>
-      <Box component="span" sx={srOnly}>
-        {children}
-      </Box>
-    </TableCell>
-  );
+/** 카드의 [달력에 담기] 한 번으로 담는 항목 (일정에 있는 기본 항목) */
+export function defaultKinds(s: ExamSchedule): ExamDateKind[] {
+  return DEFAULT_ADD_KINDS[s.source].filter((k) => s.dates[k]?.length);
 }
 
-/** 표 셀: 기간 목록 (오늘이 포함되면 강조) */
-export function RangeCell({ ranges, extra, today }: { ranges?: DateRange[]; extra?: DateRange[]; today: string }) {
-  if (!ranges?.length && !extra?.length)
-    return (
-      <Box component="span" sx={{ color: "#cbd5e1" }}>
-        –
-      </Box>
-    );
-  return (
-    <Stack spacing={0.25}>
-      {ranges?.map((r, i) => (
-        <Box key={i} sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", ...(isWithin(today, r) && { fontWeight: 600, color: "#047857" }) }}>
-          {formatRange(r)}
-        </Box>
-      ))}
-      {extra?.map((r, i) => (
-        <Box key={`x${i}`} sx={{ whiteSpace: "nowrap", fontSize: 12, fontVariantNumeric: "tabular-nums", ...(isWithin(today, r) ? { fontWeight: 600, color: "#047857" } : { color: "text.secondary" }) }}>
-          추가 {formatRange(r)}
-        </Box>
-      ))}
-    </Stack>
-  );
+/** 담기/빼기 토글. 결과 메시지를 돌려준다 */
+export function toggleExam(bridge: ExamCalendarBridge, s: ExamSchedule): string {
+  if (bridge.addedKinds(s.key).size > 0) {
+    const n = bridge.onRemove(s.key);
+    return `${n}개 일정을 달력과 연간 계획에서 뺐습니다.`;
+  }
+  const { added } = bridge.onAdd(s, defaultKinds(s));
+  return `${added}개 일정을 달력에 담고 연간 계획 목표에 추가했습니다.`;
+}
+
+/**
+ * 카드 순서: 아직 끝나지 않은 회차를 가까운 순으로, 끝난 회차는 그 뒤에 최근 순으로.
+ * (Q-net은 올해 일정만 주므로 연말에는 끝난 회차만 남는다)
+ */
+export function orderSchedules(list: ExamSchedule[], today: string, nextDate: (s: ExamSchedule) => string | null): { s: ExamSchedule; past: boolean }[] {
+  const withPast = list.map((s) => ({ s, past: (lastDate(s) ?? "9999") < today }));
+  const live = withPast.filter((x) => !x.past).sort((a, b) => (nextDate(a.s) ?? "9999").localeCompare(nextDate(b.s) ?? "9999"));
+  const done = withPast.filter((x) => x.past).sort((a, b) => (lastDate(b.s) ?? "").localeCompare(lastDate(a.s) ?? ""));
+  return [...live, ...done];
+}
+
+/** 일정 중 오늘 이후 가장 가까운 날짜 (진행 중이면 오늘) */
+export function nextRelevantDate(s: ExamSchedule, today: string): string | null {
+  const ranges = Object.values(s.dates).flatMap((r) => r ?? []);
+  if (ranges.some((r) => isWithin(today, r))) return today;
+  const future = ranges.map((r) => r.start).filter((d) => d >= today).sort();
+  return future[0] ?? null;
+}
+
+export function rangeLine(label: string, ranges: DateRange[] | undefined, today: string): InfoLine {
+  return {
+    label,
+    value: ranges?.length ? ranges.map(formatRange).join(", ") : "–",
+    highlight: !!ranges?.some((r) => isWithin(today, r)),
+  };
 }
 
 export function StatusBadge({ schedule, today }: { schedule: ExamSchedule; today: string }) {
@@ -75,117 +67,49 @@ export function StatusBadge({ schedule, today }: { schedule: ExamSchedule; today
   return st ? <Badge tone={st.tone}>{st.label}</Badge> : null;
 }
 
-/** 행의 [담기] 버튼 */
-export function AddButton({ schedule, bridge, onOpen }: { schedule: ExamSchedule; bridge?: ExamCalendarBridge; onOpen: (s: ExamSchedule) => void }) {
-  if (!bridge) return null;
-  const added = bridge.addedKinds(schedule.key).size > 0;
-  return (
-    <Button size="sm" variant={added ? "secondary" : "primary"} onClick={() => onOpen(schedule)} aria-label={`${schedule.name} ${added ? "담은 일정 관리" : "달력에 담기"}`}>
-      {added ? "담김 ✓" : "담기"}
-    </Button>
-  );
-}
-
-/** 담을 항목을 고르는 모달 */
-export function AddExamModal({ schedule, bridge, onClose, onDone }: { schedule: ExamSchedule | null; bridge?: ExamCalendarBridge; onClose: () => void; onDone: (msg: string) => void }) {
-  const [checked, setChecked] = useState<Set<ExamDateKind>>(new Set());
+/** 상세보기: 회차의 모든 일정 + 공식 사이트 */
+export function ExamDetailModal({ schedule, today, link, onClose }: { schedule: ExamSchedule | null; today: string; link: { href: string; label: string }; onClose: () => void }) {
   const order = schedule?.source === "toeic" ? TOEIC_KIND_ORDER : QNET_KIND_ORDER;
-  const kinds = schedule ? order.filter((k) => schedule.dates[k]?.length) : [];
-  const added = schedule && bridge ? bridge.addedKinds(schedule.key) : new Set<ExamDateKind>();
-
-  useEffect(() => {
-    if (!schedule) return;
-    const defaults = DEFAULT_ADD_KINDS[schedule.source];
-    setChecked(new Set(order.filter((k) => schedule.dates[k]?.length && defaults.includes(k))));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 모달이 열릴 때만 초기화
-  }, [schedule?.key]);
-
-  if (!schedule || !bridge) return null;
-  const toAdd = kinds.filter((k) => checked.has(k) && !added.has(k));
-
-  const submit = () => {
-    const { added: n, skipped } = bridge.onAdd(schedule, toAdd);
-    onDone(skipped ? `${n}개 일정을 담았습니다 (${skipped}개는 이미 담겨 있음).` : `${n}개 일정을 달력에 담았습니다.`);
-    onClose();
-  };
-  const removeAll = () => {
-    const n = bridge.onRemove(schedule.key);
-    onDone(`${n}개 일정을 달력에서 뺐습니다.`);
-    onClose();
-  };
-
   return (
     <Modal
-      open
-      title="달력에 담기"
+      open={!!schedule}
+      title="일정 상세"
       onClose={onClose}
       footer={
-        <>
-          {added.size > 0 && (
-            <Button variant="danger" onClick={removeAll} sx={{ mr: "auto" }}>
-              담은 일정 모두 빼기
-            </Button>
-          )}
-          <Button onClick={onClose}>취소</Button>
-          <Button variant="primary" disabled={toAdd.length === 0} onClick={submit}>
-            {toAdd.length}개 담기
-          </Button>
-        </>
+        <Button variant="primary" onClick={onClose}>
+          닫기
+        </Button>
       }
     >
-      <Typography sx={{ fontWeight: 600 }}>{schedule.name}</Typography>
-      {schedule.category && (
-        <Typography variant="body2" color="text.secondary">
-          {schedule.category}
-        </Typography>
-      )}
-      <Box component="fieldset" sx={{ position: "relative", border: 0, m: 0, mt: 1.5, p: 0 }}>
-        <Box component="legend" sx={srOnly}>
-          담을 일정
-        </Box>
-        <Stack spacing={0.5}>
-          {kinds.map((k) => {
-            const isAdded = added.has(k);
-            return (
-              <FormControlLabel
-                key={k}
-                disabled={isAdded}
-                sx={{ m: 0, alignItems: "flex-start", borderRadius: 2, px: 0.5, py: 0.25, bgcolor: isAdded ? "#f8fafc" : undefined, "&:hover": { bgcolor: "#f8fafc" }, "& .Mui-disabled": { color: "inherit" } }}
-                control={
-                  <Checkbox
-                    size="small"
-                    sx={{ p: 0.5, mr: 1 }}
-                    checked={isAdded || checked.has(k)}
-                    onChange={(e) =>
-                      setChecked((prev) => {
-                        const next = new Set(prev);
-                        if (e.target.checked) next.add(k);
-                        else next.delete(k);
-                        return next;
-                      })
-                    }
-                  />
-                }
-                label={
-                  <Box sx={{ fontSize: 14, pt: 0.5 }}>
-                    <Box component="span" sx={{ fontWeight: 500, color: "#1e293b" }}>
-                      {KIND_LABEL[k]}
-                    </Box>
-                    {isAdded && (
-                      <Badge tone="green" sx={{ ml: 0.75 }}>
-                        담김
-                      </Badge>
-                    )}
-                    <Box component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-                      {schedule.dates[k]!.map(formatRange).join(", ")}
-                    </Box>
+      {schedule && (
+        <>
+          <Typography sx={{ fontWeight: 700 }}>{schedule.name}</Typography>
+          {schedule.category && schedule.category !== schedule.name && (
+            <Typography variant="body2" color="text.secondary">
+              {schedule.category}
+            </Typography>
+          )}
+          <Box sx={{ mt: 1 }}>
+            <StatusBadge schedule={schedule} today={today} />
+          </Box>
+          <Box component="dl" sx={{ mt: 1.5, mb: 0, display: "grid", gridTemplateColumns: "7rem 1fr", rowGap: 0.75, fontSize: 14, "& dt": { color: "text.secondary" }, "& dd": { m: 0, fontVariantNumeric: "tabular-nums" } }}>
+            {order
+              .filter((k) => schedule.dates[k]?.length)
+              .map((k) => (
+                <Box key={k} sx={{ display: "contents" }}>
+                  <dt>{KIND_LABEL[k]}</dt>
+                  <Box component="dd" sx={schedule.dates[k]!.some((r) => isWithin(today, r)) ? { color: "var(--app-success-text)", fontWeight: 600 } : undefined}>
+                    {schedule.dates[k]!.map(formatRange).join(", ")}
+                    {k === "exam" && schedule.examTime ? ` · ${schedule.examTime} 입실` : ""}
                   </Box>
-                }
-              />
-            );
-          })}
-        </Stack>
-      </Box>
+                </Box>
+              ))}
+          </Box>
+          <Link href={link.href} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ mt: 2, display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: 14 }}>
+            {link.label} <OpenInNewIcon sx={{ fontSize: 14 }} />
+          </Link>
+        </>
+      )}
     </Modal>
   );
 }

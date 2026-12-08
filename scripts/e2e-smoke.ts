@@ -5,10 +5,11 @@
  *       npm run e2e                         (기본 http://localhost:3000)
  *       npm run e2e -- http://localhost:3123 [스크린샷 저장 폴더]
  *
- * 확인 항목: 6개 섹션 순서, 각 데이터 섹션 로딩, 담기 → localStorage 저장·중복 방지·새로고침 유지,
- *            콘솔 오류/하이드레이션 경고 없음
+ * 확인 항목: 6개 섹션 순서, ①②③ 접기/펼치기와 카드 로딩, 카드 한 번으로 달력 담기·빼기,
+ *            담은 일정이 연간 계획 목표로 들어가는지, 공고 첨부문서, Q-net 종목 검색,
+ *            새로고침 유지, 콘솔 오류/하이드레이션 경고 없음
  */
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Locator, type Page } from "playwright-core";
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
 const SHOT_DIR = process.argv[3];
@@ -20,13 +21,32 @@ function check(name: string, ok: boolean, detail?: string) {
   console.log(`${ok ? "✅" : "❌"} ${name}${detail ? ` — ${detail}` : ""}`);
 }
 
-async function storedEvents(page: Page): Promise<{ title: string; sourceKey?: string }[]> {
-  return page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "{}").events ?? [], STORAGE_KEY);
+type Stored = {
+  events: { title: string; source: string; sourceKey?: string }[];
+  plans: Record<string, { targets?: { key: string; text: string; date: string; source: string }[] }>;
+  savedQnetFilters?: { jm?: { jmCd: string; label: string }[] };
+};
+
+async function stored(page: Page): Promise<Stored> {
+  return page.evaluate((k) => ({ events: [], plans: {}, ...JSON.parse(localStorage.getItem(k) ?? "{}") }), STORAGE_KEY);
 }
+
+const allTargets = (s: Stored) => Object.values(s.plans).flatMap((p) => p.targets ?? []);
+
+async function expand(page: Page, id: string) {
+  const header = page.locator(`#${id}-header`);
+  // 하이드레이션 전에 누르면 무시되므로 펼쳐질 때까지 다시 시도
+  for (let i = 0; i < 20 && (await header.getAttribute("aria-expanded")) !== "true"; i++) {
+    await header.click();
+    await page.waitForTimeout(500);
+  }
+}
+
+const cards = (page: Page, id: string): Locator => page.locator(`#${id} [role=list] > [role=listitem]`);
 
 async function main() {
   const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "msedge", headless: true });
-  const context = await browser.newContext({ locale: "ko-KR", timezoneId: "Asia/Seoul", viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ locale: "ko-KR", timezoneId: "Asia/Seoul", viewport: { width: 1280, height: 900 }, acceptDownloads: true });
   const page = await context.newPage();
   const consoleProblems: string[] = [];
   page.on("console", (m) => {
@@ -38,53 +58,134 @@ async function main() {
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "domcontentloaded" });
 
-  // 1) 섹션 순서
+  // 1) 섹션 순서 · 처음에는 접혀 있음
   const ids = await page.$$eval("main section[id]", (els) => els.map((e) => e.id));
   check("섹션 순서 ①→⑥", JSON.stringify(ids) === JSON.stringify(["jobs", "qnet", "toeic", "calendar", "add-event", "year-plan"]), ids.join(","));
+  await page.locator("#jobs-header").waitFor();
+  const collapsed = await Promise.all(["jobs", "qnet", "toeic"].map((id) => page.locator(`#${id}-header`).getAttribute("aria-expanded")));
+  check("①②③ 처음에는 접힘", collapsed.every((v) => v === "false"), collapsed.join(","));
 
-  // 2) 데이터 섹션 로딩
-  await page.waitForSelector("#jobs ul li", { timeout: 30_000 }).catch(() => {});
-  check("채용공고 목록 표시", (await page.locator("#jobs ul > li").count()) > 0, `${await page.locator("#jobs ul > li").count()}건`);
-  await page.waitForSelector("#qnet table, #qnet [role=tabpanel] p", { timeout: 30_000 }).catch(() => {});
-  check("Q-net 섹션 로딩", (await page.locator("#qnet table tbody tr, #qnet [role=tabpanel] p").count()) > 0);
-  await page.waitForSelector("#toeic table tbody tr", { timeout: 30_000 }).catch(() => {});
-  const toeicRows = await page.locator("#toeic table tbody tr").count();
-  check("토익 일정 표시", toeicRows > 0, `${toeicRows}행`);
+  // 2) 채용공고: 펼치면 카드, 전체 기준 마감 임박순
+  await expand(page, "jobs");
+  await cards(page, "jobs").first().waitFor({ timeout: 60_000 }).catch(() => {});
+  const jobCount = await cards(page, "jobs").count();
+  check("채용공고 카드 표시 (최대 50)", jobCount > 0 && jobCount <= 50, `${jobCount}장`);
+  const deadlines: string[] = await page.evaluate(async () => {
+    const r = await fetch("/api/jobs?ongoing=1&size=50&sort=deadline").then((x) => x.json());
+    return (r.data?.items ?? []).map((j: { deadline: string | null }) => j.deadline ?? "9999");
+  });
+  check("마감 임박순 정렬", deadlines.length > 0 && deadlines.every((d, i) => i === 0 || deadlines[i - 1] <= d), `${deadlines[0]} … ${deadlines[deadlines.length - 1]}`);
+  const visibleJobs = await page.evaluate(() => {
+    const list = document.querySelector("#jobs [role=list]") as HTMLElement | null;
+    if (!list) return 0;
+    const box = list.getBoundingClientRect();
+    return Array.from(list.children).filter((c) => {
+      const r = c.getBoundingClientRect();
+      return r.left >= box.left - 1 && r.right <= box.right + 1;
+    }).length;
+  });
+  check("데스크톱에서 한 화면에 5장", visibleJobs === 5, `${visibleJobs}장`);
+  await page.locator("#jobs").getByRole("button", { name: "채용공고 다음" }).click();
+  await page.waitForTimeout(700);
+  check("화살표로 다음 페이지", (await page.locator("#jobs [aria-current=true]").getAttribute("aria-label")) === "2페이지");
 
-  // 3) 담기 → 저장
-  const addBtn = page.locator("#toeic table tbody tr").first().getByRole("button", { name: /달력에 담기/ });
-  await addBtn.click();
+  // 공고 담기 → 달력 + 연간 계획 목표, 다시 누르면 빼기
+  const firstJob = cards(page, "jobs").first();
+  await firstJob.getByRole("button", { name: /달력에 담기$/ }).click();
+  await page.waitForTimeout(600);
+  let s = await stored(page);
+  check("공고 담기 → 달력 + 연간 계획 목표", s.events.some((e) => e.source === "job") && allTargets(s).some((t) => t.source === "job"), allTargets(s).map((t) => t.text).join(", "));
+  await firstJob.getByRole("button", { name: /달력에서 빼기$/ }).click();
+  await page.waitForTimeout(600);
+  s = await stored(page);
+  check("다시 누르면 달력·목표에서 빠짐", !s.events.some((e) => e.source === "job") && !allTargets(s).some((t) => t.source === "job"));
+
+  // 공고 상세 → 첨부문서
+  await firstJob.getByRole("button", { name: /상세보기$/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.waitFor();
-  const submit = dialog.getByRole("button", { name: /개 담기$/ });
-  const submitLabel = (await submit.textContent())?.trim();
-  await submit.click();
-  await page.waitForTimeout(600); // 저장 debounce(300ms) 대기
-  const afterAdd = await storedEvents(page);
-  check("토익 담기 → localStorage 저장", afterAdd.length > 0, `${submitLabel} → ${afterAdd.length}개`);
-
-  // 4) 중복 방지
-  await page.locator("#toeic table tbody tr").first().getByRole("button", { name: /담은 일정 관리/ }).click();
-  await dialog.waitFor();
-  const disabled = await dialog.getByRole("button", { name: /개 담기$/ }).isDisabled();
-  check("이미 담은 항목은 다시 담을 수 없음", disabled);
+  await dialog.getByText(/첨부문서가 없습니다|첨부문서를 불러오지 못했습니다/).or(dialog.getByRole("list", { name: "첨부문서" })).first().waitFor({ timeout: 20_000 }).catch(() => {});
+  const fileCount = await dialog.getByRole("list", { name: "첨부문서" }).getByRole("link").count();
+  const noFiles = await dialog.getByText("첨부문서가 없습니다.").count();
+  check("공고 상세: 첨부문서 목록", fileCount > 0 || noFiles > 0, `${fileCount}개`);
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
   check("ESC로 모달 닫힘", (await page.getByRole("dialog").count()) === 0);
 
+  // 3) Q-net: 기본 관심 종목 카드, 검색으로 종목 추가, Q-net 밖 시험 안내
+  await expand(page, "qnet");
+  await cards(page, "qnet").first().waitFor({ timeout: 60_000 }).catch(() => {});
+  const qnetBefore = await cards(page, "qnet").count();
+  check("Q-net 관심 종목(정보처리기사) 카드", qnetBefore > 0, `${qnetBefore}장`);
+  const combo = page.locator("#qnet").getByRole("combobox");
+  await combo.fill("정보처리산업");
+  await page.getByRole("option", { name: /정보처리산업기사/ }).click({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  s = await stored(page);
+  const qnetAfter = await cards(page, "qnet").count();
+  check("종목 검색 → 관심 종목 추가", !!s.savedQnetFilters?.jm?.some((j) => j.jmCd === "2290") && qnetAfter > qnetBefore, `${qnetBefore}→${qnetAfter}장`);
+  await combo.fill("빅데이터");
+  await page.waitForTimeout(300);
+  check("빅데이터분석기사 → Q-net 미제공 안내", (await page.locator("#qnet").getByText(/한국데이터산업진흥원/).count()) > 0);
+  await combo.fill("");
+  await page.keyboard.press("Escape");
+
+  const qnetCard = cards(page, "qnet").first();
+  await qnetCard.getByRole("button", { name: /달력에 담기$/ }).click();
+  await page.waitForTimeout(600);
+  s = await stored(page);
+  const qTargets = allTargets(s).filter((t) => t.source === "qnet");
+  check("자격 회차 담기 → 시험 달에 목표(필기·실기)", s.events.some((e) => e.source === "qnet") && qTargets.length >= 1, qTargets.map((t) => `${t.date.slice(0, 7)} ${t.text}`).join(", "));
+  await qnetCard.getByRole("button", { name: /달력에서 빼기$/ }).click();
+  await page.waitForTimeout(600);
+  s = await stored(page);
+  check("자격 회차 빼기 → 목표도 삭제", !s.events.some((e) => e.source === "qnet") && !allTargets(s).some((t) => t.source === "qnet"));
+
+  // 4) 토익: 다가오는 시험 카드, 담기 → 목표
+  await expand(page, "toeic");
+  await cards(page, "toeic").first().waitFor({ timeout: 60_000 }).catch(() => {});
+  const toeicCount = await cards(page, "toeic").count();
+  check("토익 다가오는 시험 카드", toeicCount > 0, `${toeicCount}장`);
+  await cards(page, "toeic").first().getByRole("button", { name: /달력에 담기$/ }).click();
+  await page.waitForTimeout(600);
+  s = await stored(page);
+  const toeicEvents = s.events.filter((e) => e.source === "toeic");
+  const toeicTarget = allTargets(s).find((t) => t.source === "toeic");
+  check("토익 담기 → 접수·시험·발표 + 목표", toeicEvents.length >= 2 && !!toeicTarget, `${toeicEvents.length}개, 목표 ${toeicTarget?.date} ${toeicTarget?.text}`);
+  check("담긴 카드는 '담김' 표시", (await cards(page, "toeic").first().getByRole("button", { name: /달력에서 빼기$/ }).getAttribute("aria-pressed")) === "true");
+
   // 5) 새로고침 후 유지
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForSelector("#toeic table tbody tr", { timeout: 30_000 });
-  await page.waitForTimeout(300);
-  const persisted = await storedEvents(page);
-  const badge = await page.locator("#toeic table tbody tr").first().getByRole("button", { name: /담은 일정 관리/ }).count();
-  check("새로고침 후에도 유지", persisted.length === afterAdd.length && badge === 1, `${persisted.length}개`);
+  await page.waitForTimeout(800);
+  const persisted = await stored(page);
+  check("새로고침 후에도 유지", persisted.events.filter((e) => e.source === "toeic").length === toeicEvents.length && !!allTargets(persisted).find((t) => t.source === "toeic"), `${persisted.events.length}개`);
 
-  // 6) 섹션별 추가 검사 (있으면)
+  // 6) 섹션별 추가 검사 (달력·일정 추가·연간 계획)
   const extra = await import("./e2e-extra").catch(() => null);
   if (extra?.run) await extra.run(page, check);
 
+  // 7) 라이트/다크: 상단 스위치로 바꾸면 html 클래스가 바뀌고 새로고침 후에도 유지, 운영체제와 같은 쪽으로 돌리면 "system"
+  const themeSwitch = page.getByRole("switch", { name: "다크 모드" });
+  const htmlClass = () => page.evaluate(() => document.documentElement.className);
+  const startDark = (await htmlClass()).includes("dark");
+  await themeSwitch.click();
+  await page.waitForTimeout(300);
+  const toggled = (await htmlClass()).includes("dark") !== startDark;
+  await page.reload({ waitUntil: "networkidle" });
+  const kept = (await htmlClass()).includes("dark") !== startDark && (await themeSwitch.isChecked()) !== startDark;
+  check("테마 스위치 → 색 구성 전환·새로고침 후 유지", toggled && kept, await htmlClass());
   if (SHOT_DIR) {
+    for (const id of ["jobs", "qnet", "toeic"]) await expand(page, id);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${SHOT_DIR}/e2e-desktop-${startDark ? "light" : "dark"}.png`, fullPage: true });
+  }
+  await themeSwitch.click();
+  await page.waitForTimeout(300);
+  check("운영체제와 같은 쪽으로 돌리면 자동(system)", (await page.evaluate(() => localStorage.getItem("mui-mode"))) === "system");
+
+  if (SHOT_DIR) {
+    for (const id of ["jobs", "qnet", "toeic"]) await expand(page, id);
+    await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOT_DIR}/e2e-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 375, height: 800 });
     await page.waitForTimeout(500);

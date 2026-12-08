@@ -78,7 +78,8 @@ export const NCS: CodeOption[] = [
   { code: "R600025", label: "연구" },
 ];
 
-export const PAGE_SIZE = 20;
+/** 카드 목록에 한 번에 보여 줄 공고 수 (마감 임박순 상위) */
+export const PAGE_SIZE = 50;
 
 /**
  * 사용자 기본 필터. 페이지를 처음 열었을 때 적용된다.

@@ -29,10 +29,18 @@ export const userEventSchema = z
 
 const planItemSchema = z.object({ id: z.string().min(1), text: z.string().max(500), done: z.boolean() });
 
+const planTargetSchema = z.object({
+  key: z.string().min(1).max(300),
+  text: z.string().min(1).max(200),
+  date: ymd,
+  source: z.enum(["qnet", "toeic", "job"]),
+});
+
 const monthlyPlanSchema = z.object({
   goal: z.string().max(200).optional(),
   items: z.array(planItemSchema).default([]),
   memo: z.string().max(2000).optional(),
+  targets: z.array(planTargetSchema).optional(),
 });
 
 export const userDataSchema = z.object({
@@ -40,7 +48,15 @@ export const userDataSchema = z.object({
   events: z.array(userEventSchema).default([]),
   plans: z.record(z.string().regex(/^\d{4}-\d{2}$/), monthlyPlanSchema).default({}),
   seenJobIds: z.array(z.string()).default([]),
-  savedQnetFilters: z.object({ tab: z.string().optional() }).optional(),
+  savedQnetFilters: z
+    .object({
+      tab: z.string().optional(),
+      jm: z
+        .array(z.object({ jmCd: z.string().regex(/^\d{3,5}$/), label: z.string().min(1).max(100) }))
+        .max(10)
+        .optional(),
+    })
+    .optional(),
 });
 
 export function emptyUserData(): UserData {

@@ -26,10 +26,13 @@ export function parseBackup(text: string): UserData {
 
 function mergePlan(a: MonthlyPlan, b: MonthlyPlan): MonthlyPlan {
   const ids = new Set(a.items.map((i) => i.id));
+  const targetIds = new Set((a.targets ?? []).map((t) => `${t.key}|${t.date}`));
+  const targets = [...(a.targets ?? []), ...(b.targets ?? []).filter((t) => !targetIds.has(`${t.key}|${t.date}`))];
   return {
     goal: a.goal?.trim() ? a.goal : b.goal,
     items: [...a.items, ...b.items.filter((i) => !ids.has(i.id))],
     memo: a.memo?.trim() ? a.memo : b.memo,
+    ...(targets.length ? { targets: targets.sort((x, y) => x.date.localeCompare(y.date)) } : {}),
   };
 }
 

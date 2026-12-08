@@ -19,8 +19,8 @@ export function Section({ id, index, title, description, actions, children }: Se
   const headingId = `${id}-title`;
   return (
     // position: relative — 내부 visuallyHidden 요소가 섹션 밖으로 넘치지 않도록 (모바일 가로 스크롤 방지)
-    <Paper component="section" id={id} aria-labelledby={headingId} variant="outlined" sx={{ position: "relative", borderRadius: 4, boxShadow: "0 1px 2px rgba(15,23,42,0.04)" }}>
-      <Box component="header" sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, borderBottom: 1, borderColor: "#f1f5f9", px: { xs: 2.5, sm: 3 }, py: 2 }}>
+    <Paper component="section" id={id} aria-labelledby={headingId} variant="outlined" sx={{ position: "relative", borderRadius: 4, boxShadow: "0 1px 2px var(--app-shadow)" }}>
+      <Box component="header" sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, borderBottom: 1, borderColor: "var(--app-border-soft)", px: { xs: 2.5, sm: 3 }, py: 2 }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography component="h2" id={headingId} sx={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.01em" }}>
             <Box component="span" aria-hidden="true" sx={{ mr: 0.75, color: "primary.main" }}>

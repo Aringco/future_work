@@ -26,8 +26,8 @@ export function Button({ variant = "secondary", size = "md", sx, ...rest }: Butt
       size={size === "sm" ? "small" : "medium"}
       sx={[
         { flexShrink: 0, whiteSpace: "nowrap" },
-        variant === "secondary" && { borderColor: "#cbd5e1", color: "#334155", bgcolor: "#fff" },
-        variant === "ghost" && { color: "#475569" },
+        variant === "secondary" && { borderColor: "var(--app-border-strong)", color: "var(--app-text)", bgcolor: "background.paper" },
+        variant === "ghost" && { color: "var(--app-text-muted)" },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
       {...rest}

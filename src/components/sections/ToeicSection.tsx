@@ -3,48 +3,44 @@
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { AccordionSection } from "@/components/ui/AccordionSection";
 import { Badge } from "@/components/ui/Badge";
+import { CardCarousel } from "@/components/ui/CardCarousel";
 import { EmptyState, ErrorBox, Notice, SkeletonRows } from "@/components/ui/Feedback";
+import { InfoCard } from "@/components/ui/InfoCard";
 import { LastUpdated } from "@/components/ui/LastUpdated";
-import { Section } from "@/components/ui/Section";
 import { TOEIC_SCHEDULE_URL } from "@/config/toeic";
 import { useApi } from "@/hooks/useApi";
-import { dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
-import { lastDate } from "@/lib/exam-kinds";
+import { daysUntil, dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
 import type { ExamSchedule } from "@/types/exam";
-import { AddButton, AddExamModal, HiddenHeadCell, RangeCell, scheduleScrollSx, scheduleTableSx, StatusBadge, type ExamCalendarBridge } from "./exam-shared";
+import { ExamDetailModal, rangeLine, StatusBadge, toggleExam, type ExamCalendarBridge } from "./exam-shared";
 
 export function ToeicSection({ bridge, onToast }: { bridge?: ExamCalendarBridge; onToast?: (msg: string) => void }) {
-  const [showPast, setShowPast] = useState(false);
-  const [modal, setModal] = useState<ExamSchedule | null>(null);
-  const { data, meta, error, loading, reload } = useApi<ExamSchedule[]>("/api/toeic/schedules");
+  return (
+    <AccordionSection id="toeic" index={3} title="토익 시험 일정" description="YBM 한국TOEIC위원회 · 다가오는 시험부터 · 하루 1회 수집">
+      <ToeicBody bridge={bridge} onToast={onToast} />
+    </AccordionSection>
+  );
+}
 
+function ToeicBody({ bridge, onToast }: { bridge?: ExamCalendarBridge; onToast?: (msg: string) => void }) {
+  const [detail, setDetail] = useState<ExamSchedule | null>(null);
+  const { data, meta, error, loading, reload } = useApi<ExamSchedule[]>("/api/toeic/schedules");
   const today = todayKST();
-  const all = data ?? [];
-  // 성적 발표까지 끝난 회차 = 지난 회차
-  const isPast = (s: ExamSchedule) => (lastDate(s) ?? "9999") < today;
-  const pastCount = all.filter(isPast).length;
-  const visible = showPast ? all : all.filter((s) => !isPast(s));
+
+  // 시험일이 오늘 이후인 회차만, 가까운 순 (공개된 마지막 회차까지)
+  const upcoming = useMemo(
+    () => (data ?? []).filter((s) => (s.dates.exam?.[0].start ?? "") >= today).sort((a, b) => (a.dates.exam?.[0].start ?? "").localeCompare(b.dates.exam?.[0].start ?? "")),
+    [data, today],
+  );
 
   return (
-    <Section
-      id="toeic"
-      index={3}
-      title="토익 시험 일정"
-      description="YBM 한국TOEIC위원회 · 하루 1회 수집"
-      actions={
-        <>
-          {meta?.source === "fallback" && <Badge tone="amber">수동 데이터</Badge>}
-          <LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />
-        </>
-      }
-    >
+    <>
+      <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 1, mb: 1.5 }}>
+        {meta?.source === "fallback" && <Badge tone="amber">수동 데이터</Badge>}
+        <LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />
+      </Box>
       {meta?.notice && (
         <Box sx={{ mb: 1.5 }}>
           <Notice>
@@ -59,69 +55,42 @@ export function ToeicSection({ bridge, onToast }: { bridge?: ExamCalendarBridge;
       {error ? (
         <ErrorBox message={error} onRetry={() => reload()} />
       ) : !data ? (
-        <SkeletonRows rows={4} />
-      ) : visible.length === 0 ? (
-        <EmptyState>표시할 시험 일정이 없습니다.</EmptyState>
+        <SkeletonRows rows={3} />
+      ) : upcoming.length === 0 ? (
+        <EmptyState>다가오는 시험 일정이 없습니다.</EmptyState>
       ) : (
-        <Box sx={{ ...scheduleScrollSx, maxHeight: 512, overflowY: "auto", opacity: loading ? 0.5 : 1 }}>
-          <Table size="small" stickyHeader sx={{ ...scheduleTableSx, minWidth: 704, "& thead th": { ...scheduleTableSx["& thead th"], bgcolor: "#fff" } }}>
-            <TableHead>
-              <TableRow>
-                <TableCell scope="col">회차</TableCell>
-                <TableCell scope="col">시험일</TableCell>
-                <TableCell scope="col">정기 접수</TableCell>
-                <TableCell scope="col">특별추가 접수</TableCell>
-                <TableCell scope="col">성적 발표</TableCell>
-                <HiddenHeadCell scope="col">달력</HiddenHeadCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {visible.map((s) => {
-                const exam = s.dates.exam?.[0].start;
-                const past = isPast(s);
-                return (
-                  <TableRow key={s.key} sx={{ "& > *": { color: past ? "text.secondary" : "#334155" } }}>
-                    <TableCell component="th" scope="row" sx={{ fontWeight: 500 }}>
-                      <Box sx={{ color: past ? undefined : "text.primary" }}>{s.name.replace(" TOEIC", "")}</Box>
-                      <Box sx={{ mt: 0.5 }}>
-                        <StatusBadge schedule={s} today={today} />
-                      </Box>
-                    </TableCell>
-                    <TableCell sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-                      {exam && (
-                        <>
-                          <Box sx={past ? undefined : { fontWeight: 600, color: "text.primary" }}>{formatYmdKo(exam)}</Box>
-                          <Box sx={{ fontSize: 12, color: "text.secondary" }}>{[s.examTime && `${s.examTime} 입실`, exam >= today && dDayLabel(exam, today)].filter(Boolean).join(" · ")}</Box>
-                        </>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <RangeCell ranges={s.dates.registration} today={today} />
-                    </TableCell>
-                    <TableCell>
-                      <RangeCell ranges={s.dates.additionalRegistration} today={today} />
-                    </TableCell>
-                    <TableCell>
-                      <RangeCell ranges={s.dates.scoreRelease} today={today} />
-                    </TableCell>
-                    <TableCell align="right">
-                      <AddButton schedule={s} bridge={bridge} onOpen={setModal} />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </Box>
+        <CardCarousel
+          label="토익 시험 일정"
+          items={upcoming}
+          getKey={(s) => s.key}
+          renderCard={(s) => {
+            const exam = s.dates.exam![0].start;
+            const left = daysUntil(exam, today);
+            return (
+              <InfoCard
+                title={s.name}
+                badges={
+                  <>
+                    <Badge tone={left <= 7 ? "red" : "brand"}>{dDayLabel(exam, today)}</Badge>
+                    <StatusBadge schedule={s} today={today} />
+                  </>
+                }
+                lines={[
+                  { label: "시험일", value: `${formatYmdKo(exam)}${s.examTime ? ` ${s.examTime}` : ""}` },
+                  rangeLine("정기 접수", s.dates.registration, today),
+                  rangeLine("특별추가", s.dates.additionalRegistration, today),
+                  rangeLine("성적 발표", s.dates.scoreRelease, today),
+                ]}
+                added={bridge ? bridge.addedKinds(s.key).size > 0 : undefined}
+                onToggle={bridge ? () => onToast?.(toggleExam(bridge, s)) : undefined}
+                onDetail={() => setDetail(s)}
+              />
+            );
+          }}
+        />
       )}
 
-      {data && pastCount > 0 && (
-        <Link component="button" type="button" underline="hover" variant="body2" sx={{ mt: 1.5 }} onClick={() => setShowPast((v) => !v)}>
-          {showPast ? "지난 회차 숨기기" : `지난 회차 ${pastCount}개 보기`}
-        </Link>
-      )}
-
-      <AddExamModal schedule={modal} bridge={bridge} onClose={() => setModal(null)} onDone={(m) => onToast?.(m)} />
-    </Section>
+      <ExamDetailModal schedule={detail} today={today} link={{ href: TOEIC_SCHEDULE_URL, label: "YBM 토익 접수 일정" }} onClose={() => setDetail(null)} />
+    </>
   );
 }

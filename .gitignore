@@ -23,6 +23,14 @@
 Thumbs.db
 *.pem
 
+# fonts — 원본(TTF/OTF/EOT/WOFF, 가변 폰트 약 50MB)은 로컬 보관만.
+# 실제로 쓰는 woff2 5개(굵기별)만 커밋한다. (src/app/layout.tsx의 next/font/local)
+/public/fonts/NanumSquareNeo/*
+!/public/fonts/NanumSquareNeo/웹폰트/
+/public/fonts/NanumSquareNeo/웹폰트/*
+!/public/fonts/NanumSquareNeo/웹폰트/woff2/
+/public/fonts/NanumSquareNeo/웹폰트/woff2/NanumSquareNeo-Variable.woff2
+
 # debug
 *.log
 npm-debug.log*

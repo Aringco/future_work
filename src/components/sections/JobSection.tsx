@@ -1,29 +1,30 @@
 "use client";
 
+import AttachFileIcon from "@mui/icons-material/AttachFile";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import SearchIcon from "@mui/icons-material/Search";
 import Box from "@mui/material/Box";
-import Checkbox from "@mui/material/Checkbox";
-import FormControlLabel from "@mui/material/FormControlLabel";
 import InputAdornment from "@mui/material/InputAdornment";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
-import Pagination from "@mui/material/Pagination";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { AccordionSection } from "@/components/ui/AccordionSection";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, ErrorBox, SkeletonRows } from "@/components/ui/Feedback";
+import { CardCarousel } from "@/components/ui/CardCarousel";
+import { EmptyState, ErrorBox, SkeletonRows, Spinner } from "@/components/ui/Feedback";
+import { InfoCard } from "@/components/ui/InfoCard";
 import { LastUpdated } from "@/components/ui/LastUpdated";
+import { Modal } from "@/components/ui/Modal";
 import { MultiSelect } from "@/components/ui/MultiSelect";
-import { Section } from "@/components/ui/Section";
 import { EDUCATION, HIRE_TYPES, NCS, RECRUIT_TYPES, REGIONS, USER_DEFAULT_FILTERS } from "@/config/job-filters";
 import { useApi } from "@/hooks/useApi";
 import { daysUntil, dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
 import { filtersFromLocation, filtersToQuery } from "@/lib/job-query";
-import type { JobFilters, JobListResult, JobPosting } from "@/types/job";
+import type { JobAttachment, JobFilters, JobListResult, JobPosting } from "@/types/job";
 
 const URL_KEYS = ["q", "rgn", "hire", "se", "edu", "ncs", "ongoing", "page", "sort"];
 
@@ -33,7 +34,7 @@ function syncUrl(f: JobFilters) {
   const isDefault = JSON.stringify(f) === JSON.stringify(USER_DEFAULT_FILTERS);
   if (!isDefault) {
     filtersToQuery(f).forEach((v, k) => {
-      if (k !== "size") url.searchParams.set(k, v);
+      if (!["size", "page", "sort", "ongoing"].includes(k)) url.searchParams.set(k, v);
     });
   }
   window.history.replaceState(null, "", url);
@@ -43,19 +44,31 @@ export interface JobSectionProps {
   /** 이미 본 공고 id (NEW 배지 판정). 사용자 저장소가 준비되기 전에는 undefined */
   seenIds?: ReadonlySet<string>;
   onSeen?: (ids: string[]) => void;
-  /** 마감일을 달력에 담기 */
-  onAddDeadline?: (job: JobPosting) => void;
+  /** 마감일 담기/빼기. 저장소 준비 전에는 undefined */
+  onToggleDeadline?: (job: JobPosting) => void;
   isDeadlineAdded?: (jobId: string) => boolean;
 }
 
-export function JobSection({ seenIds, onSeen, onAddDeadline, isDeadlineAdded }: JobSectionProps) {
+export function JobSection(props: JobSectionProps) {
+  return (
+    <AccordionSection id="jobs" index={1} title="공공기관 채용공고" description="잡알리오 · 진행 중 공고를 마감 임박순으로 · 1시간마다 갱신">
+      <JobBody {...props} />
+    </AccordionSection>
+  );
+}
+
+/** 카드 목록은 항상 진행 중 공고, 전체 기준 마감 임박순 (서버에서 정렬) */
+const FIXED = { ongoingOnly: true, page: 1, sort: "deadline" } as const;
+
+function JobBody({ seenIds, onSeen, onToggleDeadline, isDeadlineAdded }: JobSectionProps) {
   const [filters, setFilters] = useState<JobFilters>(USER_DEFAULT_FILTERS);
   const [ready, setReady] = useState(false);
   const [keywordDraft, setKeywordDraft] = useState("");
+  const [detail, setDetail] = useState<JobPosting | null>(null);
 
-  // 첫 렌더 이후 주소창에서 필터 복원 (SSR과 하이드레이션 불일치 방지)
+  // 주소창에서 필터 복원 (SSR과 하이드레이션 불일치 방지를 위해 마운트 후)
   useEffect(() => {
-    const f = filtersFromLocation(window.location.search);
+    const f = { ...filtersFromLocation(window.location.search), ...FIXED, pageSize: USER_DEFAULT_FILTERS.pageSize };
     setFilters(f);
     setKeywordDraft(f.keyword);
     setReady(true);
@@ -65,31 +78,32 @@ export function JobSection({ seenIds, onSeen, onAddDeadline, isDeadlineAdded }: 
     if (ready) syncUrl(filters);
   }, [filters, ready]);
 
-  const apiUrl = ready ? `/api/jobs?${filtersToQuery(filters)}` : null;
-  const { data, meta, error, loading, reload } = useApi<JobListResult>(apiUrl);
+  const { data, meta, error, loading, reload } = useApi<JobListResult>(ready ? `/api/jobs?${filtersToQuery(filters)}` : null);
 
-  // 렌더된 공고는 "본 것"으로 기록 → 다음 방문부터 NEW 배지 제외
+  // 화면에 나온 공고는 "본 것"으로 기록 → 다음 방문부터 NEW 배지 제외
   useEffect(() => {
     if (data?.items.length && onSeen) onSeen(data.items.map((j) => j.id));
   }, [data, onSeen]);
 
-  const update = (patch: Partial<JobFilters>) => setFilters((f) => ({ ...f, ...patch, page: "page" in patch ? patch.page! : 1 }));
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const update = (patch: Partial<JobFilters>) => setFilters((f) => ({ ...f, ...patch, ...FIXED }));
   const today = todayKST();
+  const activeFilterCount = useMemo(
+    () => [filters.keyword, filters.recruitType].filter(Boolean).length + filters.regions.length + filters.hireTypes.length + filters.education.length + filters.ncs.length,
+    [filters],
+  );
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
     update({ keyword: keywordDraft.trim() });
   };
 
-  const activeFilterCount = useMemo(
-    () => [filters.keyword, filters.recruitType].filter(Boolean).length + filters.regions.length + filters.hireTypes.length + filters.education.length + filters.ncs.length,
-    [filters],
-  );
-
   return (
-    <Section id="jobs" index={1} title="공공기관 채용공고" description="잡알리오 · 서버에서 1시간마다 갱신" actions={<LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />}>
-      {/* 필터 바 */}
+    <>
+      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1.5 }}>
+        <LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />
+      </Box>
+
+      {/* 필터 */}
       <Stack spacing={2}>
         <Stack component="form" direction="row" spacing={1} role="search" onSubmit={onSearch}>
           <TextField
@@ -123,7 +137,7 @@ export function JobSection({ seenIds, onSeen, onAddDeadline, isDeadlineAdded }: 
             label="채용구분"
             value={filters.recruitType}
             onChange={(e) => update({ recruitType: e.target.value })}
-            sx={{ minWidth: 120, "& .MuiInputBase-root": { bgcolor: filters.recruitType ? "#eef2ff" : "#fff" } }}
+            sx={{ minWidth: 120, "& .MuiInputBase-root": { bgcolor: filters.recruitType ? "var(--app-brand-soft)" : "background.paper" } }}
             slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
           >
             <MenuItem value="">전체</MenuItem>
@@ -135,19 +149,13 @@ export function JobSection({ seenIds, onSeen, onAddDeadline, isDeadlineAdded }: 
           </TextField>
           <MultiSelect label="학력" options={EDUCATION} value={filters.education} onChange={(education) => update({ education })} />
           <MultiSelect label="NCS" options={NCS} value={filters.ncs} onChange={(ncs) => update({ ncs })} />
-          <FormControlLabel
-            control={<Checkbox size="small" checked={filters.ongoingOnly} onChange={(e) => update({ ongoingOnly: e.target.checked })} />}
-            label="진행 중만"
-            slotProps={{ typography: { sx: { fontSize: 14 } } }}
-            sx={{ mr: 0 }}
-          />
           {activeFilterCount > 0 && (
             <Button
               size="sm"
               variant="ghost"
               onClick={() => {
                 setKeywordDraft("");
-                setFilters({ ...USER_DEFAULT_FILTERS, ongoingOnly: filters.ongoingOnly });
+                setFilters({ ...USER_DEFAULT_FILTERS, ...FIXED });
               }}
             >
               필터 초기화
@@ -156,134 +164,165 @@ export function JobSection({ seenIds, onSeen, onAddDeadline, isDeadlineAdded }: 
         </Stack>
       </Stack>
 
-      {/* 결과 요약 */}
-      <Stack direction="row" useFlexGap sx={{ mt: 2.5, pt: 2, borderTop: 1, borderColor: "#f1f5f9", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
-        <Typography variant="body2" color="text.secondary" aria-live="polite">
-          {data ? (
-            <>
-              총{" "}
-              <Box component="strong" sx={{ color: "text.primary" }}>
-                {data.total.toLocaleString()}
-              </Box>
-              건{filters.keyword && <> · “{filters.keyword}”</>}
-            </>
-          ) : (
-            " "
-          )}
-        </Typography>
-        <TextField select label="정렬 (현재 페이지 안에서)" value={filters.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as JobFilters["sort"] }))} sx={{ minWidth: 180 }}>
-          <MenuItem value="deadline">마감 임박순</MenuItem>
-          <MenuItem value="recent">최신 공고순</MenuItem>
-        </TextField>
-      </Stack>
-
-      {/* 목록 */}
-      <Box sx={{ mt: 1.5 }}>
-        {error ? (
-          <ErrorBox message={error} onRetry={() => reload()} />
-        ) : !data ? (
-          <SkeletonRows rows={5} />
-        ) : data.items.length === 0 ? (
-          <EmptyState>조건에 맞는 공고가 없습니다. 필터를 줄여 보세요.</EmptyState>
+      <Typography variant="body2" color="text.secondary" aria-live="polite" sx={{ mt: 2.5, mb: 1.5 }}>
+        {data ? (
+          <>
+            진행 중{" "}
+            <Box component="strong" sx={{ color: "text.primary" }}>
+              {data.total.toLocaleString()}
+            </Box>
+            건 중 마감 임박 {data.items.length}건{filters.keyword && <> · “{filters.keyword}”</>}
+          </>
         ) : (
-          <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, transition: "opacity .2s", opacity: loading ? 0.5 : 1, "& > li + li": { borderTop: 1, borderColor: "#f1f5f9" } }}>
-            {data.items.map((job) => (
-              <JobItem key={job.id} job={job} today={today} isNew={!!seenIds && !seenIds.has(job.id)} onAddDeadline={onAddDeadline} added={isDeadlineAdded?.(job.id) ?? false} />
-            ))}
-          </Box>
+          " "
         )}
-      </Box>
+      </Typography>
 
-      {/* 페이지네이션 */}
-      {data && data.total > data.pageSize && (
-        <Pagination
-          aria-label="채용공고 페이지"
-          count={totalPages}
-          page={Math.min(filters.page, totalPages)}
-          onChange={(_, page) => update({ page })}
-          disabled={loading}
-          color="primary"
-          shape="rounded"
-          size="small"
-          siblingCount={1}
-          sx={{ mt: 2.5, display: "flex", justifyContent: "center" }}
-        />
+      {error ? (
+        <ErrorBox message={error} onRetry={() => reload()} />
+      ) : !data ? (
+        <SkeletonRows rows={3} />
+      ) : data.items.length === 0 ? (
+        <EmptyState>조건에 맞는 공고가 없습니다. 필터를 줄여 보세요.</EmptyState>
+      ) : (
+        <Box sx={{ opacity: loading ? 0.5 : 1, transition: "opacity .2s" }}>
+          <CardCarousel
+            label="채용공고"
+            items={data.items}
+            getKey={(j) => j.id}
+            renderCard={(job) => {
+              const left = job.deadline ? daysUntil(job.deadline, today) : null;
+              return (
+                <InfoCard
+                  title={job.title}
+                  subtitle={job.institution}
+                  badges={
+                    <>
+                      {job.deadline && <Badge tone={left !== null && left <= 3 ? "red" : "brand"}>{dDayLabel(job.deadline, today)}</Badge>}
+                      {seenIds && !seenIds.has(job.id) && <Badge tone="green">NEW</Badge>}
+                      {job.hireTypes[0] && <Badge tone={job.hireTypes[0] === "정규직" ? "sky" : "neutral"}>{job.hireTypes[0]}</Badge>}
+                      {job.recruitType && <Badge tone="violet">{job.recruitType}</Badge>}
+                    </>
+                  }
+                  lines={[
+                    { label: "마감", value: job.deadline ? formatYmdKo(job.deadline) : "–", highlight: left !== null && left <= 3 },
+                    { label: "지역", value: job.regions.join(", ") || "–" },
+                    { label: "인원", value: job.headcount ? `${job.headcount}명` : "–" },
+                    { label: "학력", value: job.education.join(", ") || "–" },
+                  ]}
+                  added={onToggleDeadline && job.deadline ? (isDeadlineAdded?.(job.id) ?? false) : undefined}
+                  onToggle={onToggleDeadline && job.deadline ? () => onToggleDeadline(job) : undefined}
+                  onDetail={() => setDetail(job)}
+                />
+              );
+            }}
+          />
+        </Box>
       )}
-    </Section>
+
+      <JobDetailModal job={detail} today={today} onClose={() => setDetail(null)} />
+    </>
   );
 }
 
-function JobItem({ job, today, isNew, onAddDeadline, added }: { job: JobPosting; today: string; isNew: boolean; onAddDeadline?: (j: JobPosting) => void; added: boolean }) {
-  const left = job.deadline ? daysUntil(job.deadline, today) : null;
-  const urgent = left !== null && left >= 0 && left <= 3;
-  const hasDetail = job.qualification || job.preference || job.procedure;
-
+/** 첨부문서 (상세보기를 열 때 불러옴). 직무기술서를 맨 위에 강조 */
+function JobFiles({ jobId }: { jobId: string }) {
+  const { data, error, loading } = useApi<JobAttachment[]>(`/api/jobs/${encodeURIComponent(jobId)}/files`);
+  const files = data ? [...data].sort((a, b) => Number(b.jobDescription) - Number(a.jobDescription)) : [];
   return (
-    <Box component="li" sx={{ py: 1.5, opacity: job.ongoing ? 1 : 0.6 }}>
-      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
-        {job.deadline && <Badge tone={left !== null && left < 0 ? "neutral" : urgent ? "red" : "brand"}>{dDayLabel(job.deadline, today)}</Badge>}
-        {isNew && <Badge tone="green">NEW</Badge>}
-        {job.hireTypes.map((h) => (
-          <Badge key={h} tone={h === "정규직" ? "sky" : "neutral"}>
-            {h}
-          </Badge>
-        ))}
-        {job.recruitType && <Badge tone="violet">{job.recruitType}</Badge>}
-      </Stack>
-      <Link href={job.alioUrl} target="_blank" rel="noopener noreferrer" underline="hover" color="text.primary" sx={{ mt: 0.5, display: "block", fontWeight: 600, lineHeight: 1.4, "&:hover": { color: "primary.dark" } }}>
-        {job.title}
-      </Link>
-      <Typography variant="body2" color="text.secondary" component="p" sx={{ mt: 0.25, display: "flex", flexWrap: "wrap", columnGap: 1 }}>
-        <Box component="span" sx={{ fontWeight: 500, color: "#334155" }}>
-          {job.institution}
-        </Box>
-        {job.regions.length > 0 && <span>{job.regions.join(", ")}</span>}
-        {job.headcount !== null && job.headcount > 0 && <span>{job.headcount}명</span>}
-        {job.education.length > 0 && <span>{job.education.join(", ")}</span>}
-        {job.deadline && <span>마감 {formatYmdKo(job.deadline)}</span>}
+    <Box>
+      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+        첨부문서
       </Typography>
-      <Stack direction="row" useFlexGap sx={{ mt: 0.75, flexWrap: "wrap", alignItems: "center", columnGap: 2, rowGap: 0.5, fontSize: 12 }}>
-        {job.sourceUrl && (
-          <Link href={job.sourceUrl} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
-            기관 원문 <OpenInNewIcon sx={{ fontSize: 12 }} />
-          </Link>
-        )}
-        {onAddDeadline && job.deadline && job.ongoing && (
-          <Link
-            component="button"
-            type="button"
-            underline="hover"
-            disabled={added}
-            onClick={() => onAddDeadline(job)}
-            sx={{ fontSize: 12, "&:disabled": { color: "text.disabled", textDecoration: "none", cursor: "default" } }}
-          >
-            {added ? "마감일 담김 ✓" : "마감일 달력에 담기"}
-          </Link>
-        )}
-        {hasDetail && (
-          <Box component="details" sx={{ width: "100%", "& > summary": { cursor: "pointer", color: "text.secondary", "&:hover": { color: "text.primary" } } }}>
-            <summary>지원자격 · 전형 보기</summary>
-            <Box component="dl" sx={{ mt: 1, mb: 0, p: 1.5, borderRadius: 2, bgcolor: "#f8fafc", fontSize: 14, color: "#334155", "& > div + div": { mt: 1 } }}>
-              {job.qualification && <DetailText label="지원자격" text={job.qualification} />}
-              {job.preference && <DetailText label="우대사항" text={job.preference} />}
-              {job.procedure && <DetailText label="전형절차" text={job.procedure} />}
+      {loading && !data ? (
+        <Spinner label="첨부문서를 불러오는 중" />
+      ) : error ? (
+        <Typography variant="body2" color="error">
+          첨부문서를 불러오지 못했습니다: {error}
+        </Typography>
+      ) : files.length === 0 ? (
+        <Typography variant="body2" color="text.secondary">
+          첨부문서가 없습니다.
+        </Typography>
+      ) : (
+        <Box component="ul" aria-label="첨부문서" sx={{ listStyle: "none", m: 0, p: 0, "& li + li": { mt: 0.5 } }}>
+          {files.map((f) => (
+            <Box component="li" key={f.url} sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
+              <AttachFileIcon sx={{ fontSize: 16, color: "text.secondary", flexShrink: 0 }} />
+              <Link href={f.url} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                {f.name}
+              </Link>
+              {f.jobDescription && <Badge tone="violet">직무기술서</Badge>}
             </Box>
-          </Box>
-        )}
-      </Stack>
+          ))}
+        </Box>
+      )}
     </Box>
   );
 }
 
-function DetailText({ label, text }: { label: string; text: string }) {
+function JobDetailModal({ job, today, onClose }: { job: JobPosting | null; today: string; onClose: () => void }) {
   return (
-    <div>
-      <Box component="dt" sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
-        {label}
-      </Box>
-      <Box component="dd" sx={{ m: 0, whiteSpace: "pre-line", wordBreak: "keep-all" }}>
-        {text}
-      </Box>
-    </div>
+    <Modal
+      open={!!job}
+      title="채용공고 상세"
+      onClose={onClose}
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          닫기
+        </Button>
+      }
+    >
+      {job && (
+        <Stack spacing={1.5} sx={{ fontSize: 14 }}>
+          <Box>
+            <Typography sx={{ fontWeight: 700 }}>{job.title}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {job.institution}
+              {job.deadline && ` · 마감 ${formatYmdKo(job.deadline)} (${dDayLabel(job.deadline, today)})`}
+            </Typography>
+          </Box>
+          <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: "5rem 1fr", rowGap: 0.75, "& dt": { color: "text.secondary" }, "& dd": { m: 0 } }}>
+            <dt>고용형태</dt>
+            <dd>{job.hireTypes.join(", ") || "–"}</dd>
+            <dt>채용구분</dt>
+            <dd>{job.recruitType || "–"}</dd>
+            <dt>지역</dt>
+            <dd>{job.regions.join(", ") || "–"}</dd>
+            <dt>학력</dt>
+            <dd>{job.education.join(", ") || "–"}</dd>
+            <dt>NCS</dt>
+            <dd>{job.ncs.join(", ") || "–"}</dd>
+            <dt>인원</dt>
+            <dd>{job.headcount ? `${job.headcount}명` : "–"}</dd>
+          </Box>
+          {[
+            ["지원자격", job.qualification],
+            ["우대사항", job.preference],
+            ["전형절차", job.procedure],
+          ].map(([label, text]) =>
+            text ? (
+              <Box key={label}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                  {label}
+                </Typography>
+                <Box sx={{ whiteSpace: "pre-line", wordBreak: "keep-all", maxHeight: 200, overflowY: "auto", bgcolor: "var(--app-subtle)", borderRadius: 1, p: 1 }}>{text}</Box>
+              </Box>
+            ) : null,
+          )}
+          <JobFiles jobId={job.id} />
+          <Stack direction="row" spacing={2}>
+            <Link href={job.alioUrl} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+              잡알리오 공고 <OpenInNewIcon sx={{ fontSize: 14 }} />
+            </Link>
+            {job.sourceUrl && (
+              <Link href={job.sourceUrl} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                기관 원문 <OpenInNewIcon sx={{ fontSize: 14 }} />
+              </Link>
+            )}
+          </Stack>
+        </Stack>
+      )}
+    </Modal>
   );
 }

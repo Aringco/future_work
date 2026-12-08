@@ -5,6 +5,7 @@ import Stack from "@mui/material/Stack";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { Dashboard } from "@/components/Dashboard";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV = [
   { id: "jobs", label: "채용공고" },
@@ -18,7 +19,7 @@ const NAV = [
 export default function Home() {
   return (
     <>
-      <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: "divider", bgcolor: "rgba(255,255,255,0.9)", backdropFilter: "blur(8px)" }}>
+      <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: "divider", bgcolor: "var(--app-appbar)", backdropFilter: "blur(8px)" }}>
         <Container maxWidth="lg">
           <Toolbar disableGutters variant="dense" sx={{ gap: 2, minHeight: 56 }}>
             <Link href="#" underline="none" color="text.primary" sx={{ flexShrink: 0, fontWeight: 800, letterSpacing: "-0.02em" }}>
@@ -37,6 +38,7 @@ export default function Home() {
                 </Link>
               ))}
             </Stack>
+            <ThemeToggle />
           </Toolbar>
         </Container>
       </AppBar>

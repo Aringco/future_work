@@ -5,13 +5,13 @@ import type { ReactNode } from "react";
 export type BadgeTone = "neutral" | "brand" | "green" | "amber" | "red" | "sky" | "violet";
 
 const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
-  neutral: { bg: "#f1f5f9", fg: "#334155" },
-  brand: { bg: "#eef2ff", fg: "#4338ca" },
-  green: { bg: "#ecfdf5", fg: "#047857" },
-  amber: { bg: "#fffbeb", fg: "#92400e" },
-  red: { bg: "#fef2f2", fg: "#b91c1c" },
-  sky: { bg: "#f0f9ff", fg: "#0369a1" },
-  violet: { bg: "#f5f3ff", fg: "#6d28d9" },
+  neutral: { bg: "var(--badge-neutral-bg)", fg: "var(--badge-neutral-fg)" },
+  brand: { bg: "var(--badge-brand-bg)", fg: "var(--badge-brand-fg)" },
+  green: { bg: "var(--badge-green-bg)", fg: "var(--badge-green-fg)" },
+  amber: { bg: "var(--badge-amber-bg)", fg: "var(--badge-amber-fg)" },
+  red: { bg: "var(--badge-red-bg)", fg: "var(--badge-red-fg)" },
+  sky: { bg: "var(--badge-sky-bg)", fg: "var(--badge-sky-fg)" },
+  violet: { bg: "var(--badge-violet-bg)", fg: "var(--badge-violet-fg)" },
 };
 
 /** 작은 상태 표시 (MUI Chip) */

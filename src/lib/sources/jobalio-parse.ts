@@ -3,7 +3,7 @@
  */
 import { z } from "zod";
 import { parseYmd, todayKST } from "@/lib/date";
-import type { JobFilters, JobPosting, JobSort } from "@/types/job";
+import type { JobAttachment, JobFilters, JobPosting, JobSort } from "@/types/job";
 
 const str = z.string().nullish();
 
@@ -86,6 +86,36 @@ export function parseJobalioList(body: string, today?: string): { items: JobPost
     throw new Error(`잡알리오 resultCode=${json.resultCode} ${json.resultMsg ?? ""}`);
   }
   return { items: (json.result ?? []).map((r) => toJobPosting(r, today)), total: json.totalCount };
+}
+
+const detailSchema = z.object({
+  resultCode: z.union([z.number(), z.string()]),
+  resultMsg: str,
+  result: z
+    .object({
+      files: z
+        .array(
+          z.object({
+            recrutAtchFileNo: z.union([z.number(), z.string()]).nullish(),
+            sortNo: z.union([z.number(), z.string()]).nullish(),
+            atchFileNm: str,
+            url: str,
+          }),
+        )
+        .nullish(),
+    })
+    .nullish(),
+});
+
+/** 상세 응답 → 첨부파일 목록 (공고문·직무기술서·입사지원서 등). 다운로드 주소가 http(s)인 것만 */
+export function parseJobalioFiles(body: string): JobAttachment[] {
+  const json = detailSchema.parse(JSON.parse(body));
+  if (String(json.resultCode) !== "200") throw new Error(`잡알리오 resultCode=${json.resultCode} ${json.resultMsg ?? ""}`);
+  return (json.result?.files ?? [])
+    .map((f) => ({ name: (f.atchFileNm ?? "").trim(), url: httpUrl(f.url), sort: Number(f.sortNo ?? 0) }))
+    .filter((f): f is { name: string; url: string; sort: number } => !!f.name && !!f.url)
+    .sort((a, b) => a.sort - b.sort)
+    .map(({ name, url }) => ({ name, url, jobDescription: /직무\s*기술서|직무\s*설명/.test(name) }));
 }
 
 /** 내부 필터 → 잡알리오 요청변수. 복수값은 쉼표 join(OR). 근거: api-notes 2절 */

@@ -81,7 +81,8 @@
 | `decimalDay` | 마감까지 남은 일수 (음수 = 지남). 서버 기준 값 | 참고용. D-day는 `todayKST()`로 직접 계산 |
 | `replmprYn` | `Y/N` 플래그 (의미 미확인. 활용가이드 확인 필요) | 사용 안 함 |
 | `aplyQlfcCn`, `prefCn`, `disqlfcRsn`, `scrnprcdrMthdExpln` | 지원자격, 우대, 결격사유, 전형절차 (긴 텍스트, `\r\n` 포함) | 상세 펼치기용 (선택) |
-| `files[]`, `steps[]` | 첨부파일, 전형단계 | 사용 안 함 |
+| `files[]` | 첨부파일 (`atchFileNm`, `url` = `https://www.alio.go.kr/download/download.json?fileNo=…`, `sortNo`) | 공고 상세의 첨부문서 목록 (`/api/jobs/{sn}/files`, 이름에 "직무기술서"가 있으면 맨 위) |
+| `steps[]` | 전형단계 | 사용 안 함 |
 
 - **잡알리오 웹 상세 URL** ✅: `https://job.alio.go.kr/recruitview.do?idx={recrutPblntSn}` (HTTP 200 확인). 제목 링크는 항상 이 주소를 쓰고, `srcUrl`(기관 원문)은 있을 때만 별도 링크로 보여준다. 진행 중 공고 200건 중 6건은 `srcUrl`이 없다.
 - **기본 정렬**: 일련번호 내림차순 (최신 등록순). 정렬 파라미터는 없다.
