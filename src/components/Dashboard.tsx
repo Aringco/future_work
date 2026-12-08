@@ -6,7 +6,7 @@ import { CalendarSection } from "@/components/sections/CalendarSection";
 import { EventFormSection } from "@/components/sections/EventFormSection";
 import { JobSection } from "@/components/sections/JobSection";
 import { QnetSection } from "@/components/sections/QnetSection";
-import { ToeicSection } from "@/components/sections/ToeicSection";
+import { LanguageSection } from "@/components/sections/LanguageSection";
 import type { ExamCalendarBridge } from "@/components/sections/exam-shared";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
@@ -96,7 +96,7 @@ function DashboardSections() {
       )}
       <JobSection seenIds={ud.initialSeenJobIds} onSeen={ud.loaded ? onSeen : undefined} onToggleDeadline={ud.loaded ? onToggleDeadline : undefined} isDeadlineAdded={isJobAdded} />
       <QnetSection bridge={bridge} onToast={toast} favorites={qnetFavorites} onFavoritesChange={ud.loaded ? setQnetFavorites : undefined} />
-      <ToeicSection bridge={bridge} onToast={toast} />
+      <LanguageSection bridge={bridge} onToast={toast} selected={ud.data.savedLangTests} onSelectedChange={ud.loaded ? ud.setLangTests : undefined} />
       <CalendarSection
         events={ud.data.events}
         loaded={ud.loaded}

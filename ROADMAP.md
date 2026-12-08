@@ -688,6 +688,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 | 채용 상세 | 원문 링크 | 잡알리오 상세 API의 첨부문서(직무기술서 우선) 목록 + 서버 프록시 내려받기 + 모달 오른쪽 미리보기(HWP/HWPX: `@rhwp/core` WASM, PDF: 내장 뷰어) |
 | 채용공고 담기 | 마감일 1개 | 접수 기간 + 전형절차 문구에서 찾은 서류·필기·면접·발표·임용 날짜 전부, 달마다 목표. 상세 API `steps[].rsnOcrnYmd`는 대부분 비어 있어 미사용. 예전에 담긴 `job:{id}:deadline`도 담김으로 인식 |
 | ② 섹션 이름 | 국가자격 시험 일정 | **자격사항** (Q-net + Q-net 밖 자격) |
+| ③ 섹션 | 토익 시험 일정 | **어학자격**: TOEIC·TOEIC Speaking·TEPS·JPT·JLPT·HSK·FLEX를 칩으로 골라 보기(`savedLangTests`), TOEFL·OPIc·G-TELP는 안내만 (docs/api-notes.md 6절) |
 | Q-net 밖 자격 | 안내만 | 리눅스마스터(KAIT 페이지)·네트워크관리사(ICQA 페이지)·한국사/데이터자격검정(공공데이터포털 odcloud, 활용신청 필요)을 `source: "cert"`로 같은 카드·달력·목표 흐름에. dataq.or.kr 사이트 자체는 robots.txt가 막아 수집하지 않고 공공데이터포털 데이터만 사용. 컴활(robots 금지)·AICE(공개 데이터 없음)는 안내만 |
 | 테마·폰트 | 라이트, 시스템 폰트 | 라이트/다크(운영체제 따름 + 스위치), 나눔스퀘어 네오 + Noto Sans KR(영문) |
 

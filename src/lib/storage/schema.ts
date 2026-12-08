@@ -48,6 +48,10 @@ export const userDataSchema = z.object({
   events: z.array(userEventSchema).default([]),
   plans: z.record(z.string().regex(/^\d{4}-\d{2}$/), monthlyPlanSchema).default({}),
   seenJobIds: z.array(z.string()).default([]),
+  savedLangTests: z
+    .array(z.string().regex(/^[a-z-]{2,30}$/))
+    .max(20)
+    .optional(),
   savedQnetFilters: z
     .object({
       tab: z.string().optional(),

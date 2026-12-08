@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 const NAV = [
   { id: "jobs", label: "채용공고" },
   { id: "qnet", label: "자격사항" },
-  { id: "toeic", label: "토익" },
+  { id: "toeic", label: "어학자격" },
   { id: "calendar", label: "달력" },
   { id: "add-event", label: "일정 추가" },
   { id: "year-plan", label: "연간 계획" },

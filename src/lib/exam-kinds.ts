@@ -51,7 +51,19 @@ export const DEFAULT_ADD_KINDS: Record<ExamSchedule["source"], ExamDateKind[]> =
   qnet: ["writtenRegistration", "writtenExam", "practicalRegistration", "practicalExam", "finalResult"],
   toeic: ["registration", "exam", "scoreRelease"],
   cert: ["writtenRegistration", "writtenExam", "writtenResult", "practicalRegistration", "practicalExam", "finalResult"],
+  lang: ["registration", "additionalRegistration", "exam", "scoreRelease"],
 };
+
+/** TOEIC 외 어학시험은 "정기/특별추가" 대신 일반 표현 */
+const LANG_LABEL: Partial<Record<ExamDateKind, string>> = {
+  registration: "접수",
+  additionalRegistration: "추가 접수",
+};
+
+/** 어학시험(TOEIC 포함) 회차인지: 시험일 하나를 보는 일정 (접수·시험일·성적 발표) */
+export function isLangSchedule(s: Pick<ExamSchedule, "source">): boolean {
+  return s.source === "toeic" || s.source === "lang";
+}
 
 /** 필기·실기 구분이 없는 시험은 "필기 " 접두어를 뺀다 */
 const SINGLE_STAGE_LABEL: Partial<Record<ExamDateKind, string>> = {
@@ -63,7 +75,8 @@ const SINGLE_STAGE_LABEL: Partial<Record<ExamDateKind, string>> = {
 };
 
 /** 회차에 맞는 항목 이름 */
-export function kindLabel(s: Pick<ExamSchedule, "singleStage">, kind: ExamDateKind): string {
+export function kindLabel(s: Pick<ExamSchedule, "singleStage"> & Partial<Pick<ExamSchedule, "source">>, kind: ExamDateKind): string {
+  if (s.source === "lang" && LANG_LABEL[kind]) return LANG_LABEL[kind];
   return (s.singleStage && SINGLE_STAGE_LABEL[kind]) || KIND_LABEL[kind];
 }
 

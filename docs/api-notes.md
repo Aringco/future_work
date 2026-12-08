@@ -229,3 +229,21 @@
 - 파일 직접 내려받기(`/cmm/cmm/fileDownload.do`)는 `check-limit.json` + 캡차가 걸려 있어 쓰지 않는다
 - 실제 응답 (활용신청 후 확인): 한국사 48행(2017~2026, 날짜 "2026-04-21 10:00"), 데이터자격검정 947행(2006~2026). 데이터자격검정은 필기·실기가 별도 행("데이터 분석 전문가(ADP)-실기", 시험유형 "필기"/"실기")이며 같은 회차로 묶는다
 - 픽스처: `kait-linux.html`, `icqa-network.html`
+
+## 6. 어학시험 (어학자격 섹션) — 2026-12 조사
+
+| 시험 | 출처 | 형식 | 수집 근거 |
+|---|---|---|---|
+| TOEIC | `https://exam.toeic.co.kr/receipt/examSchList.php` | 표(회차·시험일시·성적발표·정기/특별추가 접수) | robots.txt가 `/receipt/` 를 막지 않음 (`/_common/` 등만 Disallow) |
+| TOEIC Speaking | `https://www.toeicswt.co.kr/receipt/examSchList.php` | 같은 형식, 회차 열 없음, 같은 날 여러 줄 | 동일 robots.txt |
+| JPT | `https://www.jpt.co.kr/receipt/examSchList.php` | TOEIC과 같은 형식 | 동일 robots.txt |
+| TEPS | `https://www.teps.or.kr/receiption/examschedule`의 `#selyear1 option`(data-from/to 회차 범위) → `/receiption/scheduleList1?seqfrom=&seqto=` | 표, 날짜 `27.01.09(토) 14:20` | robots.txt는 `/Info/`·`/School/`·`/InfoBoard/`만 Disallow |
+| HSK (IBT) | `https://www.hsk.or.kr/?c1=100&c2=002&c3=002&c4=006` | 표 3개(2026 1~6급, 2027 1~6급, 2027 7~9급), 연도는 표 위 제목, 날짜 `1월 9일(토)` | robots.txt `Allow: /` |
+| JLPT | `https://www.jlpt.or.kr/html/` 첫 화면 "2026년 제2회 JLPT 일정 안내" | 이번 회차만, 성적발표 "1월 말"은 날짜 아님 | robots.txt 403 → RFC 9309상 4xx는 제한 없음, 이용약관에 수집 제한 없음 |
+| FLEX | `https://flex.hufs.ac.kr/` 첫 화면 "2026년 1 회차 시험 - 2026.5.31(일) 접수 : …" | 글자 | robots.txt가 첫 화면을 막지 않음(`/bbs/*` 등만 Disallow) |
+| TOEFL | — | 한국 시험일은 ETS 계정 안에서만 조회, 약관이 내용 저장 제한 | 수집 안 함 |
+| OPIc | — | `opic.co.kr/robots.txt` `User-agent: * / Disallow: /` | 수집 안 함 |
+| G-TELP | `https://www.g-telp.co.kr:335/receipt/schedule.asp` | 포트 335 접속 시간 초과 | 수집 안 함 |
+
+- 키: TOEIC은 저장된 일정 호환을 위해 `toeic:{시험일}` 그대로, 나머지는 `lang:{시험}:{회차 또는 시험일}`. 달력 이벤트·연간 계획 목표는 모두 "어학"(`source: "toeic"`) 묶음
+- 픽스처: `ybm-jpt.html`, `ybm-toeic-speaking.html`, `teps-2026.html`, `teps-2027.html`, `hsk-ibt.html`, `jlpt-main.html`, `flex-home.html`

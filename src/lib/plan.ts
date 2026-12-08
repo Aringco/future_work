@@ -1,3 +1,4 @@
+import { examTitleParts } from "@/lib/calendar/to-events";
 import { overlapsMonth } from "@/lib/date";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { JobScheduleItem } from "@/lib/job-schedule";
@@ -11,6 +12,11 @@ export function jobTargetKey(jobId: string): string {
 
 function examShortName(s: ExamSchedule): string {
   if (s.source === "toeic") return `토익 ${s.name.replace(/\s*TOEIC$/, "")}`;
+  // 어학: "TEPS 제414회", "HSK IBT 1~6급 01.09"
+  if (s.source === "lang") {
+    const { prefix, shortName } = examTitleParts(s);
+    return `${prefix.slice(1, -1)} ${shortName}`;
+  }
   return s.category || s.name;
 }
 
@@ -20,7 +26,8 @@ function examShortName(s: ExamSchedule): string {
  */
 export function examTargets(s: ExamSchedule, kinds: ExamDateKind[]): PlanTarget[] {
   const name = examShortName(s);
-  if (s.source === "toeic") {
+  // 어학시험(TOEIC 포함): 시험일 하나 → "… 응시" (목표 묶음은 토익과 같은 "toeic")
+  if (s.source === "toeic" || s.source === "lang") {
     const exam = s.dates.exam?.[0];
     return exam && kinds.includes("exam") ? [{ key: s.key, text: `${name} 응시`, date: exam.start, source: "toeic" }] : [];
   }

@@ -23,6 +23,7 @@ function check(name: string, ok: boolean, detail?: string) {
 
 type Stored = {
   events: { title: string; start: string; source: string; sourceKey?: string }[];
+  savedLangTests?: string[];
   plans: Record<string, { targets?: { key: string; text: string; date: string; source: string }[] }>;
   savedQnetFilters?: { jm?: { jmCd: string; label: string }[] };
 };
@@ -245,6 +246,28 @@ async function main() {
   const toeicTarget = allTargets(s).find((t) => t.source === "toeic");
   check("토익 담기 → 접수·시험·발표 + 목표", toeicEvents.length >= 2 && !!toeicTarget, `${toeicEvents.length}개, 목표 ${toeicTarget?.date} ${toeicTarget?.text}`);
   check("담긴 카드는 '담김' 표시", (await cards(page, "toeic").first().getByRole("button", { name: /달력에서 빼기$/ }).getAttribute("aria-pressed")) === "true");
+
+  // 어학자격: TEPS를 켜면 TEPS 회차 카드, 담은 뒤 끄면 담은 카드만 남고, 달력에서 빼면 사라짐
+  const tepsChip = page.locator("#toeic").getByRole("button", { name: "TEPS", exact: true });
+  await tepsChip.click();
+  const tepsCards = page.locator("#toeic [role=listitem]", { has: page.locator("h3", { hasText: /TEPS$/ }) });
+  await tepsCards.first().waitFor({ timeout: 60_000 }).catch(() => {});
+  const tepsCount = await tepsCards.count();
+  await page.waitForTimeout(800); // 저장은 300ms 뒤에 (debounce)
+  s = await stored(page);
+  check("어학시험 선택(TEPS) → 회차 카드 + 저장", tepsCount > 0 && !!s.savedLangTests?.includes("teps"), `${tepsCount}장`);
+  await tepsCards.first().getByRole("button", { name: /달력에 담기$/ }).click();
+  await page.waitForTimeout(600);
+  s = await stored(page);
+  const tepsEvents = s.events.filter((e) => e.sourceKey?.startsWith("lang:teps:"));
+  check("TEPS 담기 → [TEPS] 일정 + 목표", tepsEvents.length >= 2 && tepsEvents.every((e) => e.title.startsWith("[TEPS]")) && allTargets(s).some((t) => t.text.startsWith("TEPS")), tepsEvents.map((e) => e.title).join(" | "));
+  await tepsChip.click();
+  await page.waitForTimeout(800);
+  check("TEPS를 꺼도 담은 회차 카드는 남음", (await tepsCards.count()) === 1, `${tepsCount}장 → ${await tepsCards.count()}장`);
+  await tepsCards.first().getByRole("button", { name: /달력에서 빼기$/ }).click();
+  await page.waitForTimeout(800);
+  check("달력에서 빼면 TEPS 카드도 사라짐", (await tepsCards.count()) === 0);
+  check("자동 수집 안 되는 어학시험 안내(TOEFL·OPIc·G-TELP)", (await page.locator("#toeic").getByText(/TOEFL|OPIc|G-TELP/).count()) >= 3);
 
   // 5) 새로고침 후 유지
   await page.reload({ waitUntil: "domcontentloaded" });

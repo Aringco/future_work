@@ -35,13 +35,19 @@ export interface QnetItem {
 /** Q-net 밖 자격시험 (자격사항 섹션에서 Q-net 종목과 함께 검색·담기) */
 export type CertProvider = "kait" | "icqa" | "hanguksa" | "dataq";
 
+/** 어학시험 (어학자격 섹션). TOEIC은 source "toeic"을 그대로 쓰고 나머지는 source "lang" */
+export type LangTestId = "toeic" | "toeic-speaking" | "jpt" | "teps" | "hsk" | "jlpt" | "flex";
+
 export interface ExamSchedule {
   /** 고유키. 예) "qnet:E:기사,산업기사(2026년도 제1회)" / "toeic:2026-12-13" / "cert:linux-1:2601" */
   key: string;
-  /** cert = Q-net 밖 자격 (달력·연간 계획에서는 Q-net과 같은 "자격" 묶음으로 다룬다) */
-  source: "qnet" | "toeic" | "cert";
-  /** source가 cert일 때 어느 기관 데이터인지 */
-  provider?: CertProvider;
+  /**
+   * cert = Q-net 밖 자격 (달력·연간 계획에서는 Q-net과 같은 "자격" 묶음),
+   * lang = TOEIC 외 어학시험 (달력에서는 TOEIC과 같은 "어학" 묶음)
+   */
+  source: "qnet" | "toeic" | "cert" | "lang";
+  /** source가 cert/lang일 때 어느 시험·기관 데이터인지 */
+  provider?: CertProvider | LangTestId;
   /** 필기·실기 구분 없이 한 번 보는 시험 (한국사·ADsP 등). 화면에서 "필기 접수" 대신 "접수"로 표시 */
   singleStage?: boolean;
   /** 원문 확인용 공식 사이트 */

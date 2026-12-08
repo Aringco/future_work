@@ -1,5 +1,6 @@
 import type { EventInput } from "@fullcalendar/core";
 import { addDays } from "@/lib/date";
+import { langTestById } from "@/config/lang";
 import { KIND_CATEGORY, kindLabel } from "@/lib/exam-kinds";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { EventCategory, EventSource, UserEvent } from "@/types/user-data";
@@ -17,7 +18,8 @@ export const CATEGORY_ORDER: EventCategory[] = ["exam", "registration", "result"
 
 export const SOURCE_LABEL: Record<EventSource, string> = {
   qnet: "자격증",
-  toeic: "토익",
+  // 저장 값은 "toeic" 그대로, TOEIC 외 어학시험도 이 묶음
+  toeic: "어학",
   manual: "직접 입력",
   job: "채용",
 };
@@ -32,7 +34,19 @@ export function examSourceKey(scheduleKey: string, kind: ExamDateKind, index: nu
 /** examSourceKey의 반대: 이벤트 sourceKey → 회차 키 (시험 이벤트가 아니면 "") */
 export function scheduleKeyOf(sourceKey: string): string {
   const m = /^(.+):[A-Za-z]+:\d+$/.exec(sourceKey);
-  return m && /^(qnet|toeic|cert):/.test(m[1]) ? m[1] : "";
+  return m && /^(qnet|toeic|cert|lang):/.test(m[1]) ? m[1] : "";
+}
+
+/** 달력 제목 머리말과 짧은 이름: [토익] 제585회 / [TEPS] 제414회 / [HSK] IBT 1~6급 01.09 / [자격] … */
+export function examTitleParts(schedule: ExamSchedule): { prefix: string; shortName: string } {
+  if (schedule.source === "toeic") return { prefix: "[토익]", shortName: schedule.name.replace(/\s*TOEIC$/, "") };
+  if (schedule.source === "lang") {
+    const t = langTestById(schedule.provider ?? "");
+    if (!t) return { prefix: "[어학]", shortName: schedule.name };
+    const stripped = [t.name, t.short].reduce((n, w) => n.split(w).join(" "), schedule.name).replace(/\s+/g, " ").trim();
+    return { prefix: `[${t.short}]`, shortName: stripped || schedule.name };
+  }
+  return { prefix: "[자격]", shortName: schedule.name };
 }
 
 function newId(): string {
@@ -42,8 +56,7 @@ function newId(): string {
 /** 시험 일정의 선택한 kind → 달력 이벤트 (kind의 기간마다 1개) */
 export function examToUserEvents(schedule: ExamSchedule, kinds: ExamDateKind[], now: Date = new Date()): UserEvent[] {
   const ts = now.toISOString();
-  const prefix = schedule.source === "toeic" ? "[토익]" : "[자격]";
-  const shortName = schedule.source === "toeic" ? schedule.name.replace(/\s*TOEIC$/, "") : schedule.name;
+  const { prefix, shortName } = examTitleParts(schedule);
   const events: UserEvent[] = [];
   for (const kind of kinds) {
     const ranges = schedule.dates[kind] ?? [];
@@ -56,8 +69,8 @@ export function examToUserEvents(schedule: ExamSchedule, kinds: ExamDateKind[], 
         start: r.start,
         ...(r.end !== r.start ? { end: r.end } : {}),
         category: KIND_CATEGORY[kind],
-        // Q-net 밖 자격(cert)도 달력에서는 "자격증" 묶음으로 (저장 형식은 그대로)
-        source: schedule.source === "toeic" ? "toeic" : "qnet",
+        // Q-net 밖 자격(cert)은 "자격증", TOEIC 외 어학(lang)은 "어학"(=toeic) 묶음으로 (저장 형식은 그대로)
+        source: schedule.source === "toeic" || schedule.source === "lang" ? "toeic" : "qnet",
         sourceKey: examSourceKey(schedule.key, kind, i),
         ...(memo ? { memo } : {}),
         createdAt: ts,

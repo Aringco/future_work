@@ -34,6 +34,8 @@ export interface UserDataApi {
   importData: (incoming: UserData, mode: "merge" | "replace") => void;
   /** Q-net 관심 종목 저장 (null이면 기본값으로) */
   setQnetFavorites: (list: QnetFavorite[] | null) => void;
+  /** 어학자격 섹션에서 켜 둔 시험 저장 */
+  setLangTests: (ids: string[]) => void;
 }
 
 const UserDataContext = createContext<UserDataApi | null>(null);
@@ -131,6 +133,7 @@ export function UserDataProvider({ children, store: injected }: { children: Reac
         void _old;
         apply({ ...cur, savedQnetFilters: list ? { ...rest, jm: list } : rest });
       },
+      setLangTests: (ids) => apply({ ...dataRef.current, savedLangTests: ids }),
     }),
     [data, loaded, warning, initialSeenJobIds, apply],
   );

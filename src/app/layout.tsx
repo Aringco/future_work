@@ -35,7 +35,7 @@ const notoSansKr = localFont({
 
 export const metadata: Metadata = {
   title: "커리어 대시보드",
-  description: "공공기관 채용공고 · 국가기술자격 · 토익 일정과 개인 학습 계획을 한 곳에서",
+  description: "공공기관 채용공고 · 자격시험 · 어학시험 일정과 개인 학습 계획을 한 곳에서",
 };
 
 export const viewport: Viewport = {

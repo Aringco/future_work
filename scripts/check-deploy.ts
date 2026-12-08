@@ -51,6 +51,15 @@ const checks: Check[] = [
     },
   },
   {
+    name: "어학시험 (TOEIC Speaking·TEPS·JPT·HSK·JLPT·FLEX)",
+    path: "/api/lang/schedules?ids=toeic-speaking,teps,jpt,hsk,jlpt,flex",
+    verify: (b) => {
+      const notices = (b.notices as { title: string; message: string }[] | undefined) ?? [];
+      if (notices.length) return notices.map((n) => `${n.title}: ${n.message}`).join(" / ");
+      return Array.isArray(b.data) && b.data.length > 0 ? null : "일정이 비어 있습니다";
+    },
+  },
+  {
     name: "토익 일정",
     path: "/api/toeic/schedules",
     verify: (b) => {

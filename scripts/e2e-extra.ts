@@ -205,9 +205,9 @@ async function calendar(page: Page, check: Check) {
   const upcoming = await cal.locator("h3:has-text('다가오는 일정') + ul li").count();
   check("다가오는 일정 목록", upcoming >= 0, `${upcoming}건`);
 
-  // 소스 필터: 토익 끄면 이벤트가 사라짐
-  await cal.getByLabel(/^토익/).uncheck();
+  // 소스 필터: 어학(토익 등) 끄면 이벤트가 사라짐
+  await cal.getByLabel(/^어학/).uncheck();
   const hiddenCount = await cal.locator(".fc-daygrid-event").count();
-  await cal.getByLabel(/^토익/).check();
-  check("소스 필터(토익 숨김)", hiddenCount === 0, `숨김 후 ${hiddenCount}개`);
+  await cal.getByLabel(/^어학/).check();
+  check("소스 필터(어학 숨김)", hiddenCount === 0, `숨김 후 ${hiddenCount}개`);
 }

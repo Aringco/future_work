@@ -50,6 +50,8 @@ export interface UserData {
   seenJobIds: string[];
   /** jm: 사용자가 검색해 추가한 Q-net 관심 종목 (없으면 config의 FAVORITE_JM) */
   savedQnetFilters?: { tab?: string; jm?: QnetFavorite[] };
+  /** 어학자격 섹션에서 켜 둔 시험 id (config/lang.ts). 없으면 기본값 */
+  savedLangTests?: string[];
 }
 
 export interface QnetFavorite {

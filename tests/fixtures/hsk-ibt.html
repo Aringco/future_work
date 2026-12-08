@@ -1,0 +1,861 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ko" lang="ko">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<link rel="shortcut icon" href="/favicon.ico" >
+<meta http-equiv="Content-Style-Type" content="text/css" />
+<meta http-equiv="Content-Script-Type" content="text/javascript" />
+<title>HSK 한국사무국</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="HSK 한국사무국" />
+<meta name="copyright" content="COPYRIGHT 2017.HSK ALL RIGHTS RESERVED." />
+<meta name="author" content="HSK 한국사무국" />
+<meta name="keywords" content="HSK 한국사무국" />
+<meta http-equiv="cache-control" content="no-cache, must-revalidate" />
+<meta http-equiv="pragma" content="no-cache" />
+<meta http-equiv="imagetoolbar" content="no" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+<!--<div style="width:100%;text-align:center;margin:0px;"><img src="/220915_homepage.jpg" border="0" align="center"></div>-->
+
+<script type="text/javascript">
+    var agent = navigator.userAgent.toLowerCase(); 
+	if ( (navigator.appName == 'Netscape' && navigator.userAgent.search('Trident') != -1) || (agent.indexOf("msie") != -1) ) { 
+		//alert('Internet Explorer는 호환되지 않는 브라우저 입니다.');
+		//location.href='/agent.asp';
+		//window.location = 'microsoft-edge:http://www.hsk.or.kr/' //url : 이동할 주소
+	}
+</script>
+<script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+
+<script>
+	function get_api_zip() {
+        new daum.Postcode({
+            oncomplete: function(data) {
+                // 팝업에서 검색결과 항목을 클릭했을때 실행할 코드를 작성하는 부분.
+
+                // 각 주소의 노출 규칙에 따라 주소를 조합한다.
+                // 내려오는 변수가 값이 없는 경우엔 공백('')값을 가지므로, 이를 참고하여 분기 한다.
+                var addr = ''; // 주소 변수
+                var extraAddr = ''; // 참고항목 변수
+
+                //사용자가 선택한 주소 타입에 따라 해당 주소 값을 가져온다.
+                if (data.userSelectedType === 'R') { // 사용자가 도로명 주소를 선택했을 경우
+                    addr = data.roadAddress;
+                } else { // 사용자가 지번 주소를 선택했을 경우(J)
+                    addr = data.jibunAddress;
+                }
+
+                // 사용자가 선택한 주소가 도로명 타입일때 참고항목을 조합한다.
+                if(data.userSelectedType === 'R'){
+                    // 법정동명이 있을 경우 추가한다. (법정리는 제외)
+                    // 법정동의 경우 마지막 문자가 "동/로/가"로 끝난다.
+                    if(data.bname !== '' && /[동|로|가]$/g.test(data.bname)){
+                        extraAddr += data.bname;
+                    }
+                    // 건물명이 있고, 공동주택일 경우 추가한다.
+                    if(data.buildingName !== '' && data.apartment === 'Y'){
+                        extraAddr += (extraAddr !== '' ? ', ' + data.buildingName : data.buildingName);
+                    }
+                    // 표시할 참고항목이 있을 경우, 괄호까지 추가한 최종 문자열을 만든다.
+                    if(extraAddr !== ''){
+                        extraAddr = ' (' + extraAddr + ')';
+                    }
+                    // 조합된 참고항목을 해당 필드에 넣는다.
+                    //document.getElementById("sample6_extraAddress").value = extraAddr;
+                
+                } else {
+                    //document.getElementById("sample6_extraAddress").value = '';
+                }
+
+                // 우편번호와 주소 정보를 해당 필드에 넣는다.
+                document.getElementById('zipcode').value = data.zonecode;
+                document.getElementById("addr1").value = addr;
+                // 커서를 상세주소 필드로 이동한다.
+                document.getElementById("addr2").focus();
+            }
+        }).open();
+    }
+</script><!-- 자바스크립트 파일 링크처리 -->
+
+	<link rel="stylesheet" type="text/css" href="/css/layout_lang02.css" media="screen, print" />
+	<link rel="stylesheet" type="text/css" href="/css/style.css" media="screen, print" />
+	<link rel="stylesheet" type="text/css" href="/css/board.css" media="screen, print" />
+	<!--script type="text/javascript" src="/js/jquery.min.js"></script-->
+	<!--script type="text/javascript" src="/js/common.js"></script-->
+	<script src="/js/jquery.min.js"></script>
+
+	<!-- 드롭다운메뉴관련-->
+	<link href="/css/jquerysctipttop.css" rel="stylesheet" type="text/css">
+
+	<link href="/css/01_drop-down-menu.css" rel="stylesheet" type="text/css" />
+
+	<script type="text/javascript" src="/js/drop-down-menu.js"></script>
+
+
+<script type="text/javascript">
+function add_bookmark() {
+	// Mozilla Firefox Bookmark
+	if (navigator.userAgent.toLowerCase().indexOf('chrome') > -1) { 
+		alert("크롬 브라우저의 경우, 즐겨찾기에 추가하려면 Ctrl+D를 누르시기 바랍니다.");      
+    } else if (window.sidebar) { // Mozilla Firefox Bookmark
+		window.sidebar.addPanel(location.href,document.title,"");
+    } else if(window.external) { // IE Favorite
+		window.external.AddFavorite(location.href,document.title); }
+    else if(window.opera && window.print) { // Opera Hotlist
+		this.title=document.title;
+		return true;
+    }
+}
+function show_sitemap() {
+	$('#Sitemap').slideToggle('fast');
+}
+</script>
+</head>
+
+<body>
+
+<div id="wrap">
+		<!-- header Begin-->
+		
+		<div id="header">
+		
+		
+			<!-- Topn Begin-->
+			<div id="Topn">
+				<div id="TopnLink">
+					<ul class="LeftLink">
+						
+						<li><a href="/"><img src="/images/common/ico_home.png" alt="" /></a></li>
+						<li><a href="https://www.kongzi.co.kr/?c1=6&c2=01" target="_blank">중국어대회</a></li>
+						<li><a href="/?c1=300&c2=001">HSK장학금</a></li>
+						
+						
+					</ul>
+					
+					<ul class="RightLink">
+
+
+
+					<li><a href="/?c1=0&amp;c2=1">로그인</a></li>
+					<li><a href="/member/join.asp">회원가입</a></li>
+
+						
+					<li class="translationli">
+						<!-- 언어선택 | 공간 | 20241017 -->
+						<a href="javascript:void(0)" class="ko" data-lang="ko" data-placement="0"><img src="/images/kor.png" ></a>
+						<a href="javascript:void(0)" class="cn" data-lang="zh-CN" data-placement="4"><img src="/images/chn.png" ></a>
+						<a href="javascript:void(0)" class="en" data-lang="en" data-placement="2"><img src="/images/usa.png" ></a>
+						<a href="javascript:void(0)" class="ja" data-lang="ja" data-placement="3"><img src="/images/jpn.png" ></a>
+					</li>
+						
+						<li class="favorite"><a href="javascript: show_sitemap();"><img src="/design/images/common/Topn_02.png" alt="전체메뉴보기" /></a></li>
+					</ul>
+				</div>
+			</div>
+			<!-- Topn end-->
+		<div id="google_translate_element" style="display:none;"></div>
+		<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+		<script>
+			function googleTranslateElementInit() {
+				new google.translate.TranslateElement({pageLanguage: 'ko',autoDisplay: true}, 'google_translate_element');
+				//아래처럼 언어른 지정하면 구글의 언어 선택 셀렉트 박스가 안나옴. 그래서 goog-te-comb 찾지 못해서 오류 발생 
+				//new google.translate.TranslateElement({pageLanguage: 'ko', includedLanguages: 'de,en,ja,ko,zh-CN', layout: google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false, multilanguagePage: true}, 'google_translate_element');
+			}
+
+			document.querySelector('.translationli').addEventListener('click',function(event) {
+				let el = event.target;
+				if(el != null){
+					while(el.nodeName == 'FONT' || el.nodeName == 'SPAN' || el.nodeName == 'IMG'){el = el.parentElement;}//data-lang 속성이 있는 태그 찾기
+					const tolang = el.dataset.lang; // 변경할 언어 코드 얻기
+					const gtcombo = document.querySelector('.goog-te-combo');
+					if (gtcombo == null) {
+						alert("control + shift + r 를 누르시고 다시 언어를 선택해주세요");
+						return false;
+					}
+					gtcombo.value = tolang; // 변경할 언어 적용
+					gtcombo.dispatchEvent(new Event('change')); // 변경 이벤트 트리거
+				}
+				document.body.style.cssText = ""
+				return false;
+			});
+		</script>
+
+
+
+
+
+
+
+		<!-- Sitemap -->
+		<div id="Sitemap">
+			<ul >
+  <li>
+
+  <!--/*hskk pbt 제거 및 hskk 로 메뉴 통일 20180315 심지미차장 요청*/-->
+  <a href="/?c1=100&c2=002">어학시험</a>
+     <ul>
+       
+	   <li><a href="/?c1=100&c2=002">- HSK IBT</a></li>
+       <li><a href="/?c1=100&c2=001">- HSK PBT</a></li>
+	   <!--<li><a href="/?c1=100&c2=003">- HSKK PBT</a></li>
+	   <li><a href="/?c1=100&c2=004">- HSKK IBT</a></li>-->
+	   <li><a href="/?c1=100&c2=004">- HSKK</a></li>
+	   <li><a href="/?c1=100&c2=010&c3=001&c4=001">- HSK홈테스트</a></li>
+	   <li><a href="/?c1=100&c2=006">- CTCSOL</a></li>
+       <li><a href="/?c1=100&c2=007">- BCT</a></li>
+       <li><a href="/?c1=100&c2=008">- BCT Speaking</a></li>
+       
+	   </ul>
+  </li>
+  <li>
+    <a href="https://www.kongzi.co.kr/?c1=6&c2=01" target="_blank">중국어대회</a>
+	<!--<ul >
+	  <li><a href="/?c1=200&c2=001&c3=001&c4=001">- 중국교육부상 한국 중국어 대회</a></li>
+	  <li><a href="/?c1=200&c2=002&c3=001">- 한어교 세계 중국어 대회</a></li>
+	  <li><a href="/?c1=200&c2=005">- 활동 자료실</a></li>
+	</ul>-->
+  </li>
+  <li>
+    <a href="/?c1=300&c2=001">HSK장학금</a>
+	<ul>
+		<li><a href="/?c1=300&c2=001">- 장학생 추천, 선발 절차</a></li>
+		<li><a href="/?c1=300&c2=002&c3=001">- 석사학위</a></li>
+		<li><a href="/?c1=300&c2=003&c3=001">- 어학연수</a></li>
+		<li><a href="/?c1=300&c2=004&c3=001">- 중국언어문화캠프</a></li>
+		<li><a href="/?c1=300&c2=005&c3=001">- 박사학위</a></li>
+		<li><a href="/?c1=300&c2=006&c3=001">- 수혜인원</a></li>
+		<li><a href="/?c1=300&c2=007">- 활동 자료실</a></li>
+	</ul>
+  </li>
+  <li>
+    <a href="/?c1=400&c2=001&c3=001">고객지원</a>
+	<ul>
+		<li><a href="/?c1=400&c2=001&c3=001">- 공지사항</a></li>
+		<li><a href="/?c1=400&c2=002">- 새소식</a></li>
+		<li><a href="/?c1=400&c2=003">- FAQ</a></li>
+		<li><a href="/?c1=400&c2=004">- 1:1 문의</a></li>
+		<li><a href="/?c1=400&c2=005&c3=001">- 기업∙기관 지원</a></li>
+	</ul>
+  </li>
+  <li>
+    <a href="/?c1=100&c2=001">HSK박람회</a>
+	<ul>
+		<li><a href="/?c1=500&c2=001&c3=001">- 박람회 소개</a></li>
+		<li><a href="/?c1=500&c2=002">- 일정 및 장소</a></li>
+		<li><a href="/?c1=500&c2=003&c3=001">- 관람 안내</a></li>
+		<li><a href="/?c1=500&c2=004&c3=001">- 참가 학교·기관</a></li>
+		<li><a href="/?c1=500&c2=005">- 온라인 사전참관</a></li>
+		<li><a href="/?c1=500&c2=006">- 공지사항</a></li>
+		<li><a href="/?c1=500&c2=007">- 중국어통역자원봉사자</a></li>
+	</ul>
+  </li>
+</ul>
+		</div>
+		<!-- Sitemap end-->
+			<!-- Top Begin-->
+			
+			<div id="Top">
+			
+			
+				<div id="Topmenu">
+					<div id="Navi">
+						
+						<h1><a href="/"><img src="/common/ci_lang.png" alt="" height="56" /></a></h1>
+						
+						<ul>
+                            
+                            <!--/*hskk pbt 제거 및 hskk 로 메뉴 통일 20180315 심지미차장 요청*/-->
+                            <!--/*hsk PBT /IBT 순서 변경 20190418 전경민 팀장 요청*/-->
+							<li><a href="/?c1=100&c2=002" class="current">HSK IBT</a></li>
+                            <li><a href="/?c1=100&c2=001" class="">HSK PBT</a></li>
+							<!--<li><a href="/?c1=100&c2=003" class="">HSKK PBT</a></li>
+							<li><a href="/?c1=100&c2=004" class="">HSKK IBT</a></li>-->
+							<li><a href="/?c1=100&c2=004" class="">HSKK</a></li>
+							<li><a href="/?c1=100&c2=010&c3=001&c4=001" class="">HSK홈테스트</a></li>
+							<li><a href="/?c1=100&c2=006" class="">CTCSOL</a></li>
+                            <li><a href="/?c1=100&c2=007" class="" >BCT</a></li>
+                            <li><a href="/?c1=100&c2=008" class="" >BCT Speaking</a></li>
+							<li><a href="/?c1=100&c2=009&c3=001&c4=002" class="" >고시장찾기</a></li>
+                            
+                            
+
+                            
+						</ul>
+                        
+					</div>
+				</div>	
+				
+				<div class="menu-container">
+				<ul class="menu" style="width:1100px;">
+    <li><a href="/?c1=100&c2=002&c3=001&c4=001">HSK 소개</a>
+        <ul>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=009">새로운 HSK 3.0 소개</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=008">HSK 7-9급(IBT)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=010">새로운 HSK IBT 6급(HSK3.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=011">새로운 HSK IBT 5급(HSK3.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=012">새로운 HSK IBT 4급(HSK3.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=013">새로운 HSK IBT 3급(HSK3.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=014">새로운 HSK IBT 2급(HSK3.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=015">새로운 HSK IBT 1급(HSK3.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=001">HSK 란(HSK2.0)?</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=002">HSK 6급(HSK2.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=003">HSK 5급(HSK2.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=004">HSK 4급(HSK2.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=005">HSK 3급(HSK2.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=006">HSK 2급(HSK2.0)</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=007">HSK 1급(HSK2.0)</a></li>
+
+        </ul>
+    </li>
+    <li><a href="/?c1=100&c2=002&c3=002&c4=001">접수안내</a>
+        <ul style="width: 180px">
+            <li><a href="/?c1=100&c2=002&c3=002&c4=001">인터넷 접수</a></li>
+            <li><a href="/?c1=100&c2=002&c3=002&c4=002">고시장 안내</a></li>
+            <!--<li><a href="/?c1=100&c2=002&c3=002&c4=101">패키지 접수 안내</a></li>-->
+            <li><a href="/?c1=100&c2=002&c3=002&c4=003">접수취소</a></li>
+            <li><a href="/?c1=100&c2=002&c3=002&c4=005">특별사유 취소 안내</a></li>
+            <!--<li><a href="/?c1=100&c2=002&c3=002&c4=004">2017년 HSK IBT 시험일정</a></li>-->
+            <li><a href="/?c1=100&c2=002&c3=002&c4=006">시험일정</a></li>
+            <li><a href="/?c1=100&c2=002&c3=001&c4=008">HSK 7-9급 접수</a></li>
+			<!--li><a href="/?c1=100&c2=002&c3=002&c4=006">2022년/2023년 시험일정</a></li> 2022.12.16 하현진-->
+        </ul>
+    </li>
+    <li><a href="/?c1=100&c2=002&c3=003&c4=001">응시가이드</a>
+        <ul>
+            <li><a href="/?c1=100&c2=002&c3=003&c4=001">시험 입실 시간</a></li>
+            <li><a href="/?c1=100&c2=002&c3=003&c4=002">시험당일 준비물</a></li>
+            <li><a href="/?c1=100&c2=002&c3=003&c4=007">응시자 숙지사항</a></li>
+            <li><a href="/?c1=100&c2=002&c3=003&c4=003">시험 진행일정</a></li>
+            <li><a href="/?c1=100&c2=002&c3=003&c4=004">HSK IBT 응시매뉴얼</a></li>
+            <li><a href="/?c1=100&c2=002&c3=003&c4=005&c5=001">HSK IBT 응시규정</a></li>
+            <li><a href="/?c1=100&c2=002&c3=003&c4=006">HSK IBT 준비서</a></li>
+        </ul>
+    </li>
+    <li><a href="/?c1=100&c2=002&c3=004&c4=001">성적확인</a>
+        <ul style="width:170px;">
+            <li><a href="/?c1=100&c2=002&c3=004&c4=001">성적 조회 및 증명서 발급</a></li>
+            <li><a href="/?c1=100&c2=002&c3=004&c4=002">성적표 수령</a></li>
+            <!--<li><a href="/?c1=100&c2=002&c3=004&c4=003">성적확인증명서</a></li>-->
+            <li><a href="/?c1=100&c2=002&c3=004&c4=004">성적진위확인문의</a></li>
+			<!--<li><a href="/?c1=100&c2=002&c3=004&c4=006">성적진위 확인</a></li>-->
+            <!--<li><a href="/?c1=100&c2=002&c3=004&c4=005">HSK 응시 분석</a></li>-->
+        </ul>
+    </li>
+    <li><a href="/?c1=100&c2=002&c3=007&c4=001">단체시험</a>
+        <ul>
+            <li><a href="/?c1=100&c2=002&c3=007&c4=001">단체시험 접수 및 문의</a></li>
+            <!--<li><a href="/?c1=100&c2=002&c3=007&c4=002">성적진위확인 문의</a></li>-->
+
+        </ul>
+    </li>
+    <li><a href="/?c1=100&c2=002&c3=006&c4=001">고객센터</a>
+        <ul>
+            <li><a href="/?c1=100&c2=002&c3=006&c4=001">공지사항</a></li>
+            <!--<li><a href="/?c1=100&c2=002&c3=006&c4=006">새로운소식</a></li>-->
+			<li><a href="/?c1=100&c2=002&c3=006&c4=007">채용정보</a></li>
+            <li><a href="/?c1=100&c2=002&c3=006&c4=002">서식자료실</a></li>
+            <li><a href="/?c1=100&c2=002&c3=006&c4=003">FAQ</a></li>
+            <li><a href="/?c1=100&c2=002&c3=006&c4=004">1:1 문의</a></li>
+            <li><a href="/?c1=100&c2=002&c3=006&c4=005">응시자정보수정</a></li>
+            
+        </ul>
+    </li>
+        <li><a href="../hskmockuptest/mockupmain.asp">IBT체험관</a>
+     </li>
+</ul>
+
+
+				
+				</div>
+		
+			</div>
+			<!-- Top End-->
+		</div>
+		<!-- header End-->
+
+<style>
+.tab_g{overflow:hidden;background:#fff;text-align:center;-webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box;}
+.tab_g li{float:left;width:188px;border-left:1px solid #bdc6d5;border-top:1px solid #bdc6d5;-webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box; background:#f4f4f4;top:20px;height:47px;border-bottom:1px solid #cccccc;}
+.tab_g li:last-child{border-right:1px solid #d9d9d9;}
+.tab_g li a{display:block;font-size:1.3em; font-weight:700; text-align:center;line-height:50px;color:#666666;}
+.tab_g li a.on{background:#cc0000 !important;color:#fff;height:47px;}
+.tab_g li.on a{background:#cc0000 !important;color:#fff;height:47px;}
+
+.menu-container{
+    width:1200px;
+    height:0px;
+    background:#fff;
+    z-index:9999;
+    margin:0 auto;
+    position:relative; 
+}
+#Content #SubContent .SubCon .ulContents .conTable_01 {
+	font-weight: bold;
+}
+
+/* HSK 7~9급 전용: 기존 conTable_01 스타일과 분리 */
+#hsk79_schedule {
+    width: 100%;
+    margin: 30px 0 25px;
+    padding: 0;
+    font-family: Arial, "Malgun Gothic", sans-serif;
+}
+#hsk79_schedule .hsk79_title {
+    margin: 0 0 22px !important;
+    padding: 0 !important;
+    background: none !important;
+    border: 0 !important;
+    color: #111111 !important;
+    font-size: 20px !important;
+    font-weight: bold !important;
+    line-height: 1.5 !important;
+    text-align: center !important;
+}
+#hsk79_schedule .hsk79_frame {
+    border: 1px solid #2C2B2C;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #FFFFFF;
+}
+#hsk79_schedule table {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    table-layout: fixed;
+}
+#hsk79_schedule th,
+#hsk79_schedule td {
+    border: 0 !important;
+    padding: 8px 3px !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    font-size: 16px !important;
+    font-weight: bold !important;
+    line-height: 1.4 !important;
+    background-image: none !important;
+    box-sizing: border-box;
+}
+#hsk79_schedule thead th {
+    height: 40px !important;
+    background: #01764A !important;
+    color: #FFFFFF !important;
+    border-right: 1px solid #DAD6D6 !important;
+}
+#hsk79_schedule thead th.hsk79_last {
+    border-right: 0 !important;
+}
+#hsk79_schedule tbody td {
+    text-align: center !important;
+    height: 47px !important;
+    color: #111111 !important;
+    background: #FFFFFF !important;
+    border-top: 1px solid #E3E3E1 !important;
+}
+#hsk79_schedule tbody td.hsk79_deadline {
+    text-align: left !important;
+    padding-left: 12px !important;
+}
+#hsk79_schedule tbody tr.hsk79_may td {
+    background: #F0F7F4 !important;
+}
+</style>
+
+<!-- Visual Begin-->
+<div id="SubVisual">
+</div>
+<!-- Visual End-->
+
+
+	<div class="LocationArea">
+		<div class="Location"><a href="/">HOME</a> &gt; <a href="/?c1=100&amp;c2=002">HSK IBT</a> &gt; <a href="/?c1=100&amp;c2=002&amp;c3=002&amp;c4=006">접수안내</a> &gt; <span class="b">2026년 시험일정</span></div>
+	</div>
+	
+
+
+<!-- Content Begin-->
+<div id="Content">
+    <!-- SubLeft Begin-->
+    <div id="SubLeft">
+
+    <h2>
+        <div class='car_nameTOP'>
+            HSK IBT
+        </div>
+        <div class="car_name">접수안내</div>
+    </h2>
+    <ul>
+        
+
+        <!----------- HSK END ------------------------>
+
+
+        <!----------- HSKIBT START ------------------------>
+
+        
+        <li><a href="/?c1=100&c2=002&c3=002&c4=001" class="">인터넷 접수</a></li>
+        <li><a href="/?c1=100&c2=002&c3=002&c4=002" class="">고시장 안내</a></li>
+        
+        <!--<li><a href="/?c1=100&c2=002&c3=002&c4=101" class="">패키지 접수 안내</a></li>-->
+        
+        <li><a href="/?c1=100&c2=002&c3=002&c4=003" class="">접수취소</a></li>
+        <li><a href="/?c1=100&c2=002&c3=002&c4=005" class="">특별사유 취소 안내</a></li>
+
+        <!--li><a href="/?c1=100&c2=002&c3=002&c4=004" class="">2017년 HSK IBT 시험일정</a></li-->
+        <li><a href="/?c1=100&c2=002&c3=002&c4=006" class="current">2026년 시험일정</a></li>
+                <li><a href="/?c1=100&c2=002&c3=001&c4=008" class="current">HSK 7-9급 접수</a></li>
+		<!--li><a href="/?c1=100&c2=002&c3=002&c4=006" class="current">2022년/2023년 시험일정</a></li 2022.12.16 하현진-->
+        
+
+
+
+        <!----------- HSKIBT END ------------------------>
+
+
+        <!----------- HSKK START ------------------------>
+
+        
+        <!----------- HSKK END ------------------------>
+
+
+
+        <!----------- HSKKIBT START ------------------------>
+
+
+        
+
+        <!----------- HSKKIBT END ------------------------>
+
+
+        <!----------- CTCSOL1 START ------------------------>
+
+        
+
+        <!----------- CTCSOL1 END ------------------------>
+
+
+        <!----------- CTCSOL2 START ------------------------>
+
+        
+        <!----------- CTCSOL2 END ------------------------>
+
+
+
+
+
+        <!----------- BCT START ------------------------>
+
+        
+
+        <!----------- BCT END ------------------------>
+
+
+
+        <!----------- BCT Speaking START ------------------------>
+
+        
+
+
+
+        <!----------- BCT Speaking END ------------------------>
+
+
+        <!----------- 고시장 찾기 START 20210525 이정우 추가------------------------>
+			
+			
+
+			<!----------- 고시장 찾기 END 20210525 이정우 추가------------------------>
+
+
+
+    </ul>
+</div>
+
+
+    <!-- SubLeft End-->
+
+    <div id="SubContent">
+        <h3 style="margin-bottom:20px;">2026년 시험일정</h3>
+
+        <!-- 내용시작-->
+
+        
+            <ul class="tab_g" id="tab_g">
+
+			
+				<li class="on" id="hsk1"><a href="/?c1=100&c2=002&c3=002&c4=006">HSK IBT</a></li>
+				<li id="hsk2"><a href="/?c1=100&c2=001&c3=002&c4=009">HSK PBT</a></li>
+				<li id="hsk3"><a href="/?c1=100&c2=004&c3=002&c4=006">HSKK</a></li>
+                <li id="hsk4"><a href="/?c1=100&c2=007&c3=002&c4=006">BCT</a></li>
+                <li id="hsk5"><a href="/?c1=100&c2=008&c3=002&c4=006">BCT Speaking</a></li>
+			
+				
+			</ul>
+			
+            <br>
+
+        <div class="SubCon">
+
+            <div class="ulContents">
+                
+				<h4>2026년/2027년 HSK IBT 시험일정</h4>
+		  <span class="blue b">※ 고시장 상황에 따라 실시지역이 변경될 수 있습니다.</span><BR /><BR />
+                    <span class="blue b">※ 각급별 접수자가 10명미만일 경우 고시장 변경 혹은 폐쇄 될 수 있습니다.</span>
+			  <br><br>
+            </div>
+                   <!-- 2026년 HSK IBT 1/2/3/4/5/6급 시험일정 시작 -->
+            <div id="hsk79_schedule">
+                <div class="hsk79_title">2026년 HSK IBT 1/2/3/4/5/6급 시험일정</div>
+                <div class="hsk79_frame">
+                  <table summary="2026년 HSK IBT 1/2/3/4/5/6급 시험일정">
+            <colgroup>
+                            <col style="width:7.5%;" />
+                            <col style="width:23.5%;" />
+                            <col style="width:15.5%;" />
+                            <col style="width:26.7%;" />
+                            <col style="width:26.8%;" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th colspan="2" scope="colgroup">시험일자</th>
+                                <th width="4%" scope="col">시험방식</th>
+                                <th width="58%" scope="col">접수 마감일</th>
+                                <th width="30%" class="hsk79_last" scope="col">성적조회 예정일</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="hsk79_may">
+                                <td width="2%">12월</td>
+                                <td width="6%">12월 13일(일)</td>
+                                <td>IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 10월 30일(금) ~ 12월 3일(목)</td>
+                                <td>12월 28일(월)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+<!-- 2026년 HSK IBT 1/2/3/4/5/6급 시험일정 끝 -->
+                    
+
+        
+            
+                <!-- 2027년 HSK IBT  시험일정 시작 -->
+            <div id="hsk79_schedule">
+                <div class="hsk79_title">2027년 HSK IBT 1/2/3/4/5/6급 시험일정</div>
+                <div class="hsk79_frame">
+                    <table summary="2027년 HSK IBT 1/2/3/4/5/6급 시험일정">
+                        <colgroup>
+                            <col style="width:7.5%;" />
+                            <col style="width:23.5%;" />
+                            <col style="width:15.5%;" />
+                            <col style="width:26.7%;" />
+                            <col style="width:26.8%;" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th colspan="2" scope="colgroup">시험일자</th>
+                                <th width="3%" scope="col">시험방식</th>
+                                <th width="77%" scope="col">접수 마감일</th>
+                                <th width="11%" class="hsk79_last" scope="col">성적조회 예정일</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="hsk79_may">
+                                <td width="2%">1월</td>
+                                <td width="7%">1월 9일(토)</td>
+                                <td>IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 2026년 11월 25일(수) ~ 2026년 12월 30일(수)</td>
+                                <td>1월 25일(월)</td>
+                            </tr>
+                            <tr>
+                                <td>2월</td>
+                                <td>2월 21일(일)</td>
+                                <td> IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 1월 7일(목) ~ 2월 11일(목)</td>
+                                <td>3월 8일(월)</td>
+                            </tr>
+                        </tbody>
+                          <tbody>
+                            <tr class="hsk79_may">
+                                <td width="2%">3월</td>
+                                <td width="7%">3월 14일(일)</td>
+                                <td>IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 1월 28일(목) ~ 3월4일(목)</td>
+                                <td>3월 29일(월)</td>
+                            </tr>
+                            <tr>
+                                <td>4월</td>
+                                <td>4월 10일(토)</td>
+                                <td> IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 2월 24일(수) ~ 3월 31일(수)</td>
+                                <td>4월 26일(월)</td>
+                            </tr>
+                        </tbody>
+                          <tbody>
+                            <tr class="hsk79_may">
+                                <td width="2%">5월</td>
+                                <td width="7%">5월 16일(일)</td>
+                                <td>IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 4월 1일(목) ~ 5월 6일(목)</td>
+                                <td>5월 31일(월)</td>
+                            </tr>
+                            <tr>
+                                <td>6월</td>
+                                <td>6월 26일(토)</td>
+                                <td> IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 5월 12일(수) ~ 6월 16일(수)</td>
+                                <td>7월 12일(월)</td>
+                            </tr>
+                        </tbody>
+                          <tbody>
+                            <tr class="hsk79_may">
+                                <td width="2%">7월</td>
+                                <td width="7%">7월 18일(일)</td>
+                                <td>IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 6월 3일(목) ~ 7월 8일(목)</td>
+                                <td>8월 2일(월)</td>
+                            </tr>
+                            <tr>
+                                <td>8월</td>
+                                <td>8월 21일(토)</td>
+                                <td> IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 7월 7일(수) ~ 8월 11일(수)</td>
+                                <td>9월 6일(월)</td>
+                            </tr>
+                        </tbody>
+                          <tbody>
+                            <tr class="hsk79_may">
+                                <td width="2%">9월</td>
+                                <td width="7%">9월 26일(일)</td>
+                                <td>IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 8월 12일(목) ~ 9월 16일(목)</td>
+                                <td>10월 18일(월)</td>
+                            </tr>
+                            <tr>
+                                <td>10월</td>
+                                <td>10월 16일(토)</td>
+                                <td> IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 9월 1일(수) ~ 10월 6일(수)</td>
+                                <td>11월 1일(월)</td>
+                            </tr>
+                        </tbody>
+                          <tbody>
+                            <tr class="hsk79_may">
+                                <td width="2%">11월</td>
+                                <td width="7%">11월 7일(일)</td>
+                                <td>IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 9월 23일(목) ~ 10월 28일(목)</td>
+                                <td>11월 22일(월)</td>
+                            </tr>
+                            <tr>
+                                <td>12월</td>
+                                <td>12월 11일(토)</td>
+                                <td> IBT</td>
+                                <td class="hsk79_deadline">&nbsp;인터넷 접수 : 10월 27일(수) ~ 12월 1일(수</td>
+                                <td>12월 27일(월)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <!-- 2027년 HSK IBT IBT 1/2/3/4/5/6급시험일정 끝 -->
+            
+                <!-- 2027년 HSK IBT 7~9급 시험일정 시작 -->
+            <div id="hsk79_schedule">
+                <div class="hsk79_title">2027년 HSK IBT 7~9급 시험일정</div>
+                <div class="hsk79_frame">
+                    <table summary="2027년 HSK IBT 7~9급 시험일정">
+                <colgroup>
+                            <col style="width:7.5%;" />
+                            <col style="width:23.5%;" />
+                            <col style="width:15.5%;" />
+                            <col style="width:26.7%;" />
+                            <col style="width:26.8%;" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th colspan="2" scope="colgroup">시험일자</th>
+                                <th width="4%" scope="col">시험방식</th>
+                                <th width="58%" scope="col">접수 마감일</th>
+                                <th width="30%" class="hsk79_last" scope="col">성적조회 예정일</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="hsk79_may">
+                                <td width="2%">5월</td>
+                                <td width="6%">5월 23일(일)</td>
+                                <td>IBT</td>
+                                <td class="hsk79_deadline">· 인터넷 접수 : 4월5일(월) ~ 5월 9일(일)</td>
+                                <td>6월 23일(수)</td>
+                            </tr>
+                            <tr>
+                                <td>11월</td>
+                                <td>11월 20일(토)</td>
+                                <td> IBT</td>
+                                <td class="hsk79_deadline">· 인터넷 접수 : 10월3일(일) ~ 11월 6일(토)</td>
+                                <td>12월 20일(월)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <!-- 2027년 HSK IBT 7~9급 시험일정 끝 -->
+
+        </div>
+
+        <!-- 내용end-->
+        
+        
+        
+
+    </div>
+</div>
+<!-- Content End-->
+
+
+	<!-- Footer Begin-->
+	<div id="LinkArea">
+		<ul>
+			<li><a href="/?c1=0&c2=93">기구소개</a></li>
+			<li><a href="/?c1=0&c2=92">이용약관</a></li>
+			<li><a href="/?c1=0&c2=91">개인정보취급방침</a></li>
+			<li><a href="/?c1=400&c2=003">FAQ</a></li>
+			<li><a href="/?c1=400&c2=004">1:1문의</a></li>
+			<li><a href="/?c1=0&c2=7">회원탈퇴</a></li>
+			<li><a href="/?c1=0&c2=95">오시는 길</a></li>
+            <li><a href="/cp_admin/member/login.asp" target="_blank">단체접수(관리자전용)</a></li>
+			<li><a href="/cp/member/login.asp" target="_blank">제휴쿠폰(관리자전용)</a></li>
+		</ul>
+	</div>
+	<div id="Footer">
+		<div id="FooterArea">
+			<div class="footer_ci">
+				<img src="/images/common/ci_footer.png" alt="HSK한국사무국" />
+			</div>
+			<div class="address">
+				<p>서울 강남구 강남대로92길 31(역삼동 649-8) 민석빌딩 8층 [사법]한중문화협력연구원</p>
+				<p>고유번호 : 220-82-02821 / 통신판매 : 제 2013-서울강남-01334호 / 대표 : 이정은 / 대표전화 : (02) 3452 - 4788 / FAX : (02) 3452 - 4787 </p>
+				<p class="magt20 magb20">ⓒ <span class="b">HSK한국사무국</span>  All rights reserved (A)</p>
+			</div>
+		</div>
+	</div>
+	<!-- Footer End-->
+ 
+ </div>
+  <!-- 공통 적용 스크립트 , 모든 페이지에 노출되도록 설치. 단 전환페이지 설정값보다 항상 하단에 위치해야함 --> 
+<script type="text/javascript" src="//wcs.naver.net/wcslog.js"> </script> 
+<script type="text/javascript"> 
+if (!wcs_add) var wcs_add={};
+wcs_add["wa"] = "s_133f391334dd";
+if (!_nasa) var _nasa={};
+if(window.wcs){
+wcs.inflow("hsk.or.kr");
+wcs_do(_nasa);
+}
+</script>
+ </body>
+</html>

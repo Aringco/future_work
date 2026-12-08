@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import type { InfoLine } from "@/components/ui/InfoCard";
 import { Modal } from "@/components/ui/Modal";
 import { formatRange, isWithin, type DateRange } from "@/lib/date";
-import { DEFAULT_ADD_KINDS, kindLabel, lastDate, QNET_KIND_ORDER, TOEIC_KIND_ORDER, scheduleStatus } from "@/lib/exam-kinds";
+import { DEFAULT_ADD_KINDS, isLangSchedule, kindLabel, lastDate, QNET_KIND_ORDER, TOEIC_KIND_ORDER, scheduleStatus } from "@/lib/exam-kinds";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 
 /** 시험 섹션 ↔ 사용자 달력 연결 */
@@ -71,7 +71,7 @@ export function StatusBadge({ schedule, today }: { schedule: ExamSchedule; today
 
 /** 상세보기: 회차의 모든 일정 + 공식 사이트 (일정에 자체 링크가 있으면 그것을, 출처 표시가 있으면 함께) */
 export function ExamDetailModal({ schedule, today, link, onClose }: { schedule: ExamSchedule | null; today: string; link: { href: string; label: string }; onClose: () => void }) {
-  const order = schedule?.source === "toeic" ? TOEIC_KIND_ORDER : QNET_KIND_ORDER;
+  const order = schedule && isLangSchedule(schedule) ? TOEIC_KIND_ORDER : QNET_KIND_ORDER;
   return (
     <Modal
       open={!!schedule}
