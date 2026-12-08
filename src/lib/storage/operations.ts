@@ -2,10 +2,11 @@
  * 사용자 데이터 변경 연산 (순수 함수). 항상 새 객체를 돌려주고, 변화가 없으면 원래 객체를 그대로 돌려준다.
  */
 import { examSourceKey, examToUserEvents } from "@/lib/calendar/to-events";
-import { examTargets, isEmptyPlan, jobTarget, jobTargetKey } from "@/lib/plan";
+import { jobScheduleItems, type JobScheduleItem, type JobStageKind } from "@/lib/job-schedule";
+import { examTargets, isEmptyPlan, jobTargetKey, jobTargets } from "@/lib/plan";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { JobPosting } from "@/types/job";
-import type { MonthlyPlan, PlanTarget, UserData, UserEvent } from "@/types/user-data";
+import type { EventCategory, MonthlyPlan, PlanTarget, UserData, UserEvent } from "@/types/user-data";
 import { MAX_SEEN_JOBS } from "./schema";
 
 export function upsertEvent(d: UserData, e: UserEvent): UserData {
@@ -55,35 +56,58 @@ export function isExamAdded(d: UserData, scheduleKey: string, kind?: ExamDateKin
   return addedKinds(d, scheduleKey).size > 0;
 }
 
-export function jobDeadlineKey(jobId: string): string {
-  return `${jobTargetKey(jobId)}:deadline`;
+/** 채용공고에서 담은 이벤트의 sourceKey 접두사 (예전 `job:{id}:deadline`도 포함) */
+const jobPrefix = (jobId: string) => `${jobTargetKey(jobId)}:`;
+
+const JOB_CATEGORY: Record<JobStageKind, EventCategory> = {
+  apply: "job",
+  document: "exam",
+  written: "exam",
+  interview: "exam",
+  result: "result",
+  check: "etc",
+  start: "etc",
+};
+
+export function jobEventKey(jobId: string, item: JobScheduleItem): string {
+  return item.kind === "apply" ? `${jobPrefix(jobId)}apply` : `${jobPrefix(jobId)}${item.kind}:${item.start}`;
 }
 
-/** 채용공고 마감일 담기 + 마감 달의 목표로 추가 */
-export function addJobDeadline(d: UserData, job: JobPosting, now = new Date()): { data: UserData; added: boolean } {
-  if (!job.deadline) return { data: d, added: false };
-  const sourceKey = jobDeadlineKey(job.id);
-  if (d.events.some((e) => e.sourceKey === sourceKey)) return { data: d, added: false };
+export function isJobAdded(d: UserData, jobId: string): boolean {
+  const prefix = jobPrefix(jobId);
+  return d.events.some((e) => e.sourceKey?.startsWith(prefix));
+}
+
+/**
+ * 채용공고의 일정(접수 기간 + 전형절차에서 찾은 서류·필기·면접·발표·임용 날짜)을 모두 달력에 담고,
+ * 각 날짜가 있는 달의 연간 계획 목표로 추가. 이미 담긴 공고면 아무것도 하지 않는다.
+ */
+export function addJob(d: UserData, job: JobPosting, now = new Date()): { data: UserData; added: JobScheduleItem[] } {
+  if (isJobAdded(d, job.id)) return { data: d, added: [] };
+  const items = jobScheduleItems(job);
+  if (!items.length) return { data: d, added: [] };
   const ts = now.toISOString();
-  const e: UserEvent = {
-    id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}`,
-    title: `[채용] ${job.institution || job.title} 마감`,
-    start: job.deadline,
-    category: "job",
+  const name = job.institution || job.title;
+  const events: UserEvent[] = items.map((it) => ({
+    id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${it.kind}-${it.start}`,
+    title: `[채용] ${name} · ${it.label}`.slice(0, 100),
+    start: it.start,
+    ...(it.end ? { end: it.end } : {}),
+    category: JOB_CATEGORY[it.kind],
     source: "job",
-    sourceKey,
-    memo: `${job.title}\n${job.alioUrl}`.slice(0, 2000),
+    sourceKey: jobEventKey(job.id, it),
+    memo: `${job.title}\n${job.alioUrl}${it.kind === "apply" ? "" : "\n(전형절차 문구에서 찾은 일정 — 공고문으로 확인하세요)"}`.slice(0, 2000),
     createdAt: ts,
     updatedAt: ts,
-  };
-  const t = jobTarget(job);
-  return { data: addTargets({ ...d, events: [...d.events, e] }, t ? [t] : []), added: true };
+  }));
+  return { data: addTargets({ ...d, events: [...d.events, ...events] }, jobTargets(job, items)), added: items };
 }
 
-export function removeJobDeadline(d: UserData, jobId: string): UserData {
-  const key = jobDeadlineKey(jobId);
-  if (!d.events.some((e) => e.sourceKey === key)) return d;
-  return pruneTargets({ ...d, events: d.events.filter((e) => e.sourceKey !== key) });
+/** 채용공고에서 담은 이벤트 모두 삭제 (연결된 월 목표도 함께) */
+export function removeJob(d: UserData, jobId: string): UserData {
+  const prefix = jobPrefix(jobId);
+  if (!d.events.some((e) => e.sourceKey?.startsWith(prefix))) return d;
+  return pruneTargets({ ...d, events: d.events.filter((e) => !e.sourceKey?.startsWith(prefix)) });
 }
 
 /** 본 공고 기록. 최근 것 위주로 최대 MAX_SEEN_JOBS개 유지 */
@@ -105,7 +129,7 @@ export function setPlan(d: UserData, month: string, plan: MonthlyPlan): UserData
   return { ...d, plans: { ...d.plans, [month]: plan } };
 }
 
-const sameTarget = (a: PlanTarget, b: PlanTarget) => a.key === b.key && a.date === b.date;
+const sameTarget = (a: PlanTarget, b: PlanTarget) => a.key === b.key && a.date === b.date && a.text === b.text;
 
 /** 월 목표 추가 (날짜가 있는 달). 같은 키·날짜는 한 번만 */
 export function addTargets(d: UserData, targets: PlanTarget[]): UserData {

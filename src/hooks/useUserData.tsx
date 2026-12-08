@@ -8,6 +8,7 @@ import { emptyUserData } from "@/lib/storage/schema";
 import type { UserDataStore } from "@/lib/storage/store";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { JobPosting } from "@/types/job";
+import type { JobScheduleItem } from "@/lib/job-schedule";
 import type { MonthlyPlan, QnetFavorite, UserData, UserEvent } from "@/types/user-data";
 
 export interface UserDataApi {
@@ -24,9 +25,10 @@ export interface UserDataApi {
   addExam: (s: ExamSchedule, kinds: ExamDateKind[]) => { added: number; skipped: number };
   removeExam: (scheduleKey: string) => number;
   addedKinds: (scheduleKey: string) => ReadonlySet<ExamDateKind>;
-  addJobDeadline: (job: JobPosting) => boolean;
-  removeJobDeadline: (jobId: string) => void;
-  isJobDeadlineAdded: (jobId: string) => boolean;
+  /** 공고의 모든 일정 담기. 담긴 일정 목록 (이미 담겼거나 일정이 없으면 빈 배열) */
+  addJob: (job: JobPosting) => JobScheduleItem[];
+  removeJob: (jobId: string) => void;
+  isJobAdded: (jobId: string) => boolean;
   markJobsSeen: (ids: string[]) => void;
   setPlan: (month: string, plan: MonthlyPlan) => void;
   importData: (incoming: UserData, mode: "merge" | "replace") => void;
@@ -113,13 +115,13 @@ export function UserDataProvider({ children, store: injected }: { children: Reac
         return r.removed;
       },
       addedKinds: (key) => ops.addedKinds(data, key),
-      addJobDeadline: (job) => {
-        const r = ops.addJobDeadline(dataRef.current, job);
+      addJob: (job) => {
+        const r = ops.addJob(dataRef.current, job);
         apply(r.data);
         return r.added;
       },
-      removeJobDeadline: (id) => apply(ops.removeJobDeadline(dataRef.current, id)),
-      isJobDeadlineAdded: (id) => data.events.some((e) => e.sourceKey === ops.jobDeadlineKey(id)),
+      removeJob: (id) => apply(ops.removeJob(dataRef.current, id)),
+      isJobAdded: (id) => ops.isJobAdded(data, id),
       markJobsSeen: (ids) => apply(ops.markJobsSeen(dataRef.current, ids)),
       setPlan: (month, plan) => apply(ops.setPlan(dataRef.current, month, plan)),
       importData: (incoming, mode) => apply(mode === "replace" ? incoming : mergeUserData(dataRef.current, incoming)),

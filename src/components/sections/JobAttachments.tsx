@@ -1,8 +1,12 @@
 "use client";
 
 import AttachFileIcon from "@mui/icons-material/AttachFile";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
+import FirstPageIcon from "@mui/icons-material/FirstPage";
+import LastPageIcon from "@mui/icons-material/LastPage";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import VisibilityIcon from "@mui/icons-material/VisibilityOutlined";
 import Box from "@mui/material/Box";
@@ -12,15 +16,12 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Feedback";
 import { useApi } from "@/hooks/useApi";
 import { attachmentKind, attachmentProxyPath, canPreview, type AttachmentKind } from "@/lib/job-files";
 import type { JobAttachment } from "@/types/job";
-
-/** 한 번에 그리는 HWP 최대 쪽수 (공고문은 대개 20쪽 안쪽) */
-const MAX_HWP_PAGES = 40;
 
 const KIND_LABEL: Record<AttachmentKind, string> = {
   hwp: "HWP",
@@ -235,27 +236,38 @@ function loadRhwp(): Promise<RhwpModule> {
 }
 
 type ViewState =
-  | { phase: "loading"; message: string }
-  | { phase: "error"; message: string }
-  | { phase: "pdf" | "image"; url: string }
-  | { phase: "pages"; urls: string[]; total: number; done: boolean };
+  { phase: "loading"; message: string } | { phase: "error"; message: string } | { phase: "pdf" | "image"; url: string } | { phase: "pages"; total: number };
 
-/** 오른쪽 미리보기 창: PDF는 브라우저 내장 뷰어, 이미지는 그대로, HWP/HWPX는 쪽마다 SVG 이미지로 */
+/** HWP/HWPX 문서와 쪽별 이미지 캐시 (쪽은 볼 때 한 번만 그린다) */
+interface HwpHandle {
+  doc: InstanceType<RhwpModule["HwpDocument"]>;
+  pages: Map<number, string>;
+}
+
+/**
+ * 오른쪽 미리보기 창.
+ * - HWP/HWPX: 한 번에 한 쪽. [처음][이전] n / N [다음][마지막] 버튼과 ←/→·PageUp/PageDown 키로 넘긴다
+ * - PDF: 브라우저 내장 뷰어 (쪽 넘기기는 뷰어가 제공)
+ * - 이미지: 그대로
+ */
 export function AttachmentViewer({ jobId, file, onClose }: { jobId: string; file: JobAttachment; onClose: () => void }) {
   const kind = attachmentKind(file.name);
-  const [state, setState] = useState<ViewState>({
-    phase: "loading",
-    message: "파일을 받는 중…",
-  });
+  const [state, setState] = useState<ViewState>({ phase: "loading", message: "파일을 받는 중…" });
+  const [page, setPage] = useState(0);
+  const [pageUrl, setPageUrl] = useState<string | null>(null);
   const blobRef = useRef<Blob | null>(null);
+  const hwpRef = useRef<HwpHandle | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
+  // 파일 받기 → 종류별 준비
   useEffect(() => {
     let cancelled = false;
-    const urls: string[] = [];
-    const track = (u: string) => (urls.push(u), u);
+    const objectUrls: string[] = [];
     blobRef.current = null;
     setState({ phase: "loading", message: "파일을 받는 중…" });
+    setPage(0);
+    setPageUrl(null);
     headingRef.current?.scrollIntoView({ block: "nearest" });
 
     (async () => {
@@ -264,65 +276,93 @@ export function AttachmentViewer({ jobId, file, onClose }: { jobId: string; file
         if (cancelled) return;
         blobRef.current = blob;
         if (kind === "pdf" || kind === "image") {
-          setState({ phase: kind, url: track(URL.createObjectURL(blob)) });
+          const url = URL.createObjectURL(blob);
+          objectUrls.push(url);
+          setState({ phase: kind, url });
           return;
         }
-        setState({
-          phase: "loading",
-          message: "한글 문서 뷰어를 준비하는 중… (처음 한 번 약 11MB)",
-        });
+        setState({ phase: "loading", message: "한글 문서 뷰어를 준비하는 중… (처음 한 번 약 11MB)" });
         const rhwp = await loadRhwp();
         if (cancelled) return;
         const doc = new rhwp.HwpDocument(new Uint8Array(await blob.arrayBuffer()));
-        try {
-          const total = doc.pageCount();
-          const count = Math.min(total, MAX_HWP_PAGES);
-          const pages: string[] = [];
-          for (let i = 0; i < count; i++) {
-            if (cancelled) return;
-            // 문서 안의 SVG는 <img>로만 보여 줘서 스크립트·외부 요청이 실행되지 않게 한다
-            pages.push(track(URL.createObjectURL(new Blob([doc.renderPageSvg(i)], { type: "image/svg+xml" }))));
-            setState({
-              phase: "pages",
-              urls: [...pages],
-              total,
-              done: i === count - 1,
-            });
-            await new Promise((r) => setTimeout(r, 0));
-          }
-          if (count === 0)
-            setState({
-              phase: "error",
-              message: "문서에 표시할 쪽이 없습니다.",
-            });
-        } finally {
+        if (cancelled) {
           doc.free();
+          return;
         }
+        const total = doc.pageCount();
+        if (total === 0) {
+          doc.free();
+          setState({ phase: "error", message: "문서에 표시할 쪽이 없습니다." });
+          return;
+        }
+        hwpRef.current = { doc, pages: new Map() };
+        setState({ phase: "pages", total });
       } catch (e) {
-        if (!cancelled)
-          setState({
-            phase: "error",
-            message: e instanceof Error ? e.message : "미리보기를 만들지 못했습니다.",
-          });
+        if (!cancelled) setState({ phase: "error", message: e instanceof Error ? e.message : "미리보기를 만들지 못했습니다." });
       }
     })();
 
     return () => {
       cancelled = true;
-      urls.forEach((u) => URL.revokeObjectURL(u));
+      objectUrls.forEach((u) => URL.revokeObjectURL(u));
+      const h = hwpRef.current;
+      hwpRef.current = null;
+      if (h) {
+        h.pages.forEach((u) => URL.revokeObjectURL(u));
+        h.doc.free();
+      }
     };
   }, [jobId, file, kind]);
+
+  // 현재 쪽 그리기 (이미 그린 쪽은 캐시)
+  const total = state.phase === "pages" ? state.total : 0;
+  useEffect(() => {
+    const h = hwpRef.current;
+    if (!total || !h) return;
+    let url = h.pages.get(page);
+    if (!url) {
+      try {
+        // 문서 안의 SVG는 <img>로만 보여 줘서 스크립트·외부 요청이 실행되지 않게 한다
+        url = URL.createObjectURL(new Blob([h.doc.renderPageSvg(page)], { type: "image/svg+xml" }));
+        h.pages.set(page, url);
+      } catch (e) {
+        setState({ phase: "error", message: e instanceof Error ? e.message : `${page + 1}쪽을 그리지 못했습니다.` });
+        return;
+      }
+    }
+    setPageUrl(url);
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [page, total]);
+
+  const go = (p: number) => setPage((cur) => (total ? Math.min(total - 1, Math.max(0, p)) : cur));
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!total) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") go(page + 1);
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") go(page - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(total - 1);
+    else return;
+    e.preventDefault();
+  };
 
   const download = async () => {
     try {
       saveBlob(blobRef.current ?? (await fetchAttachmentBlob(jobId, file)), file.name);
     } catch (e) {
-      setState({
-        phase: "error",
-        message: e instanceof Error ? e.message : String(e),
-      });
+      setState({ phase: "error", message: e instanceof Error ? e.message : String(e) });
     }
   };
+
+  const navBtn = (label: string, icon: ReactNode, target: number, disabled: boolean) => (
+    <Tooltip title={label}>
+      <span>
+        <IconButton size="small" aria-label={label} disabled={disabled} onClick={() => go(target)}>
+          {icon}
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
 
   return (
     <Box
@@ -341,30 +381,13 @@ export function AttachmentViewer({ jobId, file, onClose }: { jobId: string; file
       }}
     >
       <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-          px: 1.5,
-          py: 1,
-          borderBottom: 1,
-          borderColor: "var(--app-border)",
-          bgcolor: "var(--app-subtle)",
-        }}
+        sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, borderBottom: 1, borderColor: "var(--app-border)", bgcolor: "var(--app-subtle)" }}
       >
         <Badge tone="sky">{KIND_LABEL[kind]}</Badge>
         <Typography
           ref={headingRef}
           component="h3"
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            fontSize: 14,
-            fontWeight: 700,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
+          sx={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           title={file.name}
         >
           {file.name}
@@ -381,13 +404,31 @@ export function AttachmentViewer({ jobId, file, onClose }: { jobId: string; file
         </Tooltip>
       </Box>
 
+      {total > 0 && (
+        <Box
+          role="toolbar"
+          aria-label="쪽 이동"
+          sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0.5, px: 1, py: 0.5, borderBottom: 1, borderColor: "var(--app-border)" }}
+        >
+          {navBtn("첫 쪽", <FirstPageIcon fontSize="small" />, 0, page === 0)}
+          {navBtn("이전 쪽", <ChevronLeftIcon fontSize="small" />, page - 1, page === 0)}
+          <Typography component="span" aria-live="polite" sx={{ minWidth: 72, textAlign: "center", fontSize: 14, fontVariantNumeric: "tabular-nums" }}>
+            <Box component="span" sx={{ fontWeight: 700 }}>
+              {page + 1}
+            </Box>{" "}
+            / {total}쪽
+          </Typography>
+          {navBtn("다음 쪽", <ChevronRightIcon fontSize="small" />, page + 1, page >= total - 1)}
+          {navBtn("마지막 쪽", <LastPageIcon fontSize="small" />, total - 1, page >= total - 1)}
+        </Box>
+      )}
+
       <Box
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          overflow: "auto",
-          bgcolor: "var(--app-viewer-bg)",
-        }}
+        ref={scrollRef}
+        tabIndex={total ? 0 : undefined}
+        onKeyDown={onKeyDown}
+        aria-label={total ? "문서 쪽 (←/→ 키로 넘기기)" : undefined}
+        sx={{ flex: 1, minHeight: 0, overflow: "auto", bgcolor: "var(--app-viewer-bg)", outlineOffset: -2 }}
       >
         {state.phase === "loading" && (
           <Box sx={{ p: 3 }} role="status">
@@ -402,17 +443,7 @@ export function AttachmentViewer({ jobId, file, onClose }: { jobId: string; file
             <Typography variant="body2" sx={{ color: "var(--app-danger-text)", mb: 1 }}>
               {state.message}
             </Typography>
-            <Link
-              href={file.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              sx={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 0.5,
-                fontSize: 14,
-              }}
-            >
+            <Link href={file.url} target="_blank" rel="noopener noreferrer" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: 14 }}>
               원문 사이트에서 받기 <OpenInNewIcon sx={{ fontSize: 14 }} />
             </Link>
           </Box>
@@ -422,37 +453,18 @@ export function AttachmentViewer({ jobId, file, onClose }: { jobId: string; file
         )}
         {state.phase === "image" && <Box component="img" src={state.url} alt={file.name} sx={{ display: "block", maxWidth: "100%", mx: "auto" }} />}
         {state.phase === "pages" && (
-          <Box
-            sx={{
-              p: { xs: 1, sm: 2 },
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 2,
-            }}
-          >
-            {state.urls.map((u, i) => (
+          <Box sx={{ p: { xs: 1, sm: 2 }, display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
+            {pageUrl && (
               <Box
-                key={u}
+                key={pageUrl}
                 component="img"
-                src={u}
-                alt={`${file.name} ${i + 1}쪽`}
-                sx={{
-                  display: "block",
-                  width: "100%",
-                  maxWidth: 820,
-                  height: "auto",
-                  bgcolor: "#FFFFFF",
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.25)",
-                }}
+                src={pageUrl}
+                alt={`${file.name} ${page + 1}쪽`}
+                sx={{ display: "block", width: "100%", maxWidth: 820, height: "auto", bgcolor: "#FFFFFF", boxShadow: "0 1px 4px rgba(0,0,0,0.25)" }}
               />
-            ))}
-            <Typography variant="caption" color="text.secondary" role="status">
-              {state.done
-                ? state.total > state.urls.length
-                  ? `앞 ${state.urls.length}쪽만 표시했습니다 (전체 ${state.total}쪽). 나머지는 내려받아 확인하세요.`
-                  : `전체 ${state.total}쪽 · 글꼴·표 배치는 원본과 조금 다를 수 있습니다.`
-                : `${state.urls.length} / ${Math.min(state.total, MAX_HWP_PAGES)}쪽 그리는 중…`}
+            )}
+            <Typography variant="caption" color="text.secondary">
+              글꼴·표 배치는 원본과 조금 다를 수 있습니다.
             </Typography>
           </Box>
         )}

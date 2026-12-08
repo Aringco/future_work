@@ -23,6 +23,7 @@ import { EDUCATION, HIRE_TYPES, NCS, RECRUIT_TYPES, REGIONS, USER_DEFAULT_FILTER
 import { useApi } from "@/hooks/useApi";
 import { daysUntil, dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
 import { filtersFromLocation, filtersToQuery } from "@/lib/job-query";
+import { jobScheduleItems } from "@/lib/job-schedule";
 import type { JobAttachment, JobFilters, JobListResult, JobPosting } from "@/types/job";
 import { AttachmentViewer, JobFiles } from "./JobAttachments";
 
@@ -225,12 +226,31 @@ function JobBody({ seenIds, onSeen, onToggleDeadline, isDeadlineAdded }: JobSect
         </Box>
       )}
 
-      <JobDetailModal job={detail} today={today} onClose={() => setDetail(null)} />
+      <JobDetailModal
+        job={detail}
+        today={today}
+        onClose={() => setDetail(null)}
+        added={detail && onToggleDeadline && detail.deadline ? (isDeadlineAdded?.(detail.id) ?? false) : undefined}
+        onToggle={detail && onToggleDeadline && detail.deadline ? () => onToggleDeadline(detail) : undefined}
+      />
     </>
   );
 }
 
-function JobDetailModal({ job, today, onClose }: { job: JobPosting | null; today: string; onClose: () => void }) {
+function JobDetailModal({
+  job,
+  today,
+  onClose,
+  added,
+  onToggle,
+}: {
+  job: JobPosting | null;
+  today: string;
+  onClose: () => void;
+  added?: boolean;
+  onToggle?: () => void;
+}) {
+  const schedule = useMemo(() => (job ? jobScheduleItems(job) : []), [job]);
   // 첨부문서를 누르면 모달이 넓어지고 오른쪽(모바일은 아래)에 미리보기가 열린다
   const [preview, setPreview] = useState<JobAttachment | null>(null);
   const [shownJob, setShownJob] = useState(job);
@@ -245,9 +265,16 @@ function JobDetailModal({ job, today, onClose }: { job: JobPosting | null; today
       onClose={onClose}
       maxWidth={preview ? "xl" : "sm"}
       footer={
-        <Button variant="primary" onClick={onClose}>
-          닫기
-        </Button>
+        <>
+          {added !== undefined && onToggle && (
+            <Button variant={added ? "secondary" : "primary"} onClick={onToggle} aria-pressed={added}>
+              {added ? "달력에서 빼기" : `일정 ${schedule.length}개 달력에 담기`}
+            </Button>
+          )}
+          <Button variant={added === undefined ? "primary" : "secondary"} onClick={onClose}>
+            닫기
+          </Button>
+        </>
       }
     >
       {job && (
@@ -289,6 +316,39 @@ function JobDetailModal({ job, today, onClose }: { job: JobPosting | null; today
               <dt>인원</dt>
               <dd>{job.headcount ? `${job.headcount}명` : "–"}</dd>
             </Box>
+            {schedule.length > 0 && (
+              <Box>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                  채용 일정 {added && <Badge tone="brand">달력에 담김</Badge>}
+                </Typography>
+                <Box
+                  component="ul"
+                  aria-label="채용 일정"
+                  sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 1.5, rowGap: 0.25 }}
+                >
+                  {schedule.map((it) => (
+                    <Box component="li" key={`${it.kind}-${it.start}`} sx={{ display: "contents" }}>
+                      <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", color: "var(--app-text)" }}>
+                        {formatYmdKo(it.start)}
+                        {it.end && ` ~ ${formatYmdKo(it.end)}`}
+                      </Box>
+                      <Box component="span" sx={{ color: "text.secondary" }}>
+                        {it.label}
+                      </Box>
+                    </Box>
+                  ))}
+                </Box>
+                {schedule.length === 1 ? (
+                  <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
+                    전형절차에 날짜가 없어 접수 기간만 담습니다. 서류·면접 일정은 첨부된 공고문을 확인하세요.
+                  </Typography>
+                ) : (
+                  <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
+                    서류·면접 등은 전형절차 문구에서 찾은 날짜입니다. 정확한 일정은 공고문으로 확인하세요.
+                  </Typography>
+                )}
+              </Box>
+            )}
             {[
               ["지원자격", job.qualification],
               ["우대사항", job.preference],

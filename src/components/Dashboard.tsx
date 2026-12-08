@@ -59,18 +59,20 @@ function DashboardSections() {
     if (editingId && ud.loaded && !editingEvent) setEditingId(null);
   }, [editingId, editingEvent, ud.loaded]);
 
-  const { markJobsSeen, addJobDeadline, removeJobDeadline, isJobDeadlineAdded, setQnetFavorites } = ud;
+  const { markJobsSeen, addJob, removeJob, isJobAdded, setQnetFavorites } = ud;
   const onSeen = useCallback((ids: string[]) => markJobsSeen(ids), [markJobsSeen]);
   const onToggleDeadline = useCallback(
     (job: JobPosting) => {
-      if (isJobDeadlineAdded(job.id)) {
-        removeJobDeadline(job.id);
-        toast("채용 마감일을 달력과 연간 계획에서 뺐습니다.");
-      } else if (addJobDeadline(job)) {
-        toast("채용 마감일을 달력에 담고 연간 계획 목표에 추가했습니다.");
+      const name = job.institution || job.title;
+      if (isJobAdded(job.id)) {
+        removeJob(job.id);
+        toast(`${name} 채용 일정을 달력과 연간 계획에서 뺐습니다.`);
+        return;
       }
+      const added = addJob(job);
+      if (added.length) toast(`${name} 채용 일정 ${added.length}개(${added.map((i) => i.label).join(", ")})를 달력과 연간 계획에 담았습니다.`);
     },
-    [addJobDeadline, removeJobDeadline, isJobDeadlineAdded, toast],
+    [addJob, removeJob, isJobAdded, toast],
   );
   const qnetFavorites = ud.data.savedQnetFilters?.jm ?? FAVORITE_JM;
 
@@ -86,7 +88,7 @@ function DashboardSections() {
           </Stack>
         </Notice>
       )}
-      <JobSection seenIds={ud.initialSeenJobIds} onSeen={ud.loaded ? onSeen : undefined} onToggleDeadline={ud.loaded ? onToggleDeadline : undefined} isDeadlineAdded={isJobDeadlineAdded} />
+      <JobSection seenIds={ud.initialSeenJobIds} onSeen={ud.loaded ? onSeen : undefined} onToggleDeadline={ud.loaded ? onToggleDeadline : undefined} isDeadlineAdded={isJobAdded} />
       <QnetSection bridge={bridge} onToast={toast} favorites={qnetFavorites} onFavoritesChange={ud.loaded ? setQnetFavorites : undefined} />
       <ToeicSection bridge={bridge} onToast={toast} />
       <CalendarSection

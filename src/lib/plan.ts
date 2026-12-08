@@ -1,9 +1,10 @@
 import { overlapsMonth } from "@/lib/date";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
+import type { JobScheduleItem } from "@/lib/job-schedule";
 import type { JobPosting } from "@/types/job";
 import type { MonthlyPlan, PlanItem, PlanTarget, UserEvent } from "@/types/user-data";
 
-/** 채용공고의 목표·이벤트 연결 키 (이벤트 sourceKey `job:{id}:deadline`의 접두사) */
+/** 채용공고의 목표·이벤트 연결 키 (이벤트 sourceKey `job:{id}:apply`, `job:{id}:interview:날짜` 등의 접두사) */
 export function jobTargetKey(jobId: string): string {
   return `job:${jobId}`;
 }
@@ -32,9 +33,18 @@ export function examTargets(s: ExamSchedule, kinds: ExamDateKind[]): PlanTarget[
   return out;
 }
 
-export function jobTarget(job: JobPosting): PlanTarget | null {
-  if (!job.deadline) return null;
-  return { key: jobTargetKey(job.id), text: `${job.institution || job.title} 지원`, date: job.deadline, source: "job" };
+/**
+ * 담은 채용공고 → 월 목표. 접수는 마감일 달에 "기관 지원 마감", 나머지 전형은 그 날짜가 있는 달에 "기관 면접" 등.
+ * 모두 같은 키(job:{id})라 공고를 빼면 함께 지워진다.
+ */
+export function jobTargets(job: Pick<JobPosting, "id" | "institution" | "title">, items: JobScheduleItem[]): PlanTarget[] {
+  const name = job.institution || job.title;
+  const key = jobTargetKey(job.id);
+  return items.map((it) =>
+    it.kind === "apply"
+      ? { key, text: `${name} 지원 마감`, date: it.end ?? it.start, source: "job" as const }
+      : { key, text: `${name} ${it.label}`, date: it.start, source: "job" as const },
+  );
 }
 
 export function isEmptyPlan(p: MonthlyPlan): boolean {
@@ -59,7 +69,10 @@ export function addItem(p: MonthlyPlan, text: string, id: string = crypto.random
 }
 
 export function updateItem(p: MonthlyPlan, id: string, patch: Partial<Omit<PlanItem, "id">>): MonthlyPlan {
-  return { ...p, items: p.items.map((i) => (i.id === id ? { ...i, ...patch, ...(patch.text !== undefined ? { text: patch.text.slice(0, PLAN_ITEM_MAX) } : {}) } : i)) };
+  return {
+    ...p,
+    items: p.items.map((i) => (i.id === id ? { ...i, ...patch, ...(patch.text !== undefined ? { text: patch.text.slice(0, PLAN_ITEM_MAX) } : {}) } : i)),
+  };
 }
 
 export function removeItem(p: MonthlyPlan, id: string): MonthlyPlan {

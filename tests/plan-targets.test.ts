@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { examTargets, jobTarget } from "@/lib/plan";
+import { examTargets, jobTargets } from "@/lib/plan";
 import { emptyUserData, migrate } from "@/lib/storage/schema";
 import * as ops from "@/lib/storage/operations";
 import { mergeUserData } from "@/lib/storage/backup";
@@ -31,13 +31,23 @@ const qnet: ExamSchedule = {
   },
 };
 
-const job = { id: "123", title: "2027 신입 채용", institution: "한국OO공사", deadline: "2027-01-05", alioUrl: "https://job.alio.go.kr/recruitview.do?idx=123" } as JobPosting;
+const job = {
+  id: "123",
+  title: "2027 신입 채용",
+  institution: "한국OO공사",
+  postedAt: "2026-12-20",
+  deadline: "2027-01-05",
+  procedure: "가. 서류전형 합격자 발표: 2027. 1. 12.(화) 나. 면접전형: 2027. 2. 3.(수)",
+  alioUrl: "https://job.alio.go.kr/recruitview.do?idx=123",
+} as JobPosting;
 
 const QNET_KINDS = ["writtenRegistration", "writtenExam", "practicalRegistration", "practicalExam", "finalResult"] as const;
 
 describe("월 목표 만들기", () => {
   it("토익: 시험일이 있는 달에 '응시' 목표", () => {
-    expect(examTargets(toeic, ["registration", "exam", "scoreRelease"])).toEqual([{ key: toeic.key, text: "토익 제590회 응시", date: "2027-01-10", source: "toeic" }]);
+    expect(examTargets(toeic, ["registration", "exam", "scoreRelease"])).toEqual([
+      { key: toeic.key, text: "토익 제590회 응시", date: "2027-01-10", source: "toeic" },
+    ]);
     expect(examTargets(toeic, ["registration"])).toEqual([]);
   });
 
@@ -46,12 +56,18 @@ describe("월 목표 만들기", () => {
       ["정보처리기사 필기", "2027-02-01"],
       ["정보처리기사 실기", "2027-04-18"],
     ]);
-    const same: ExamSchedule = { ...qnet, category: "공인중개사", dates: { writtenExam: [{ start: "2027-10-30", end: "2027-10-30" }], practicalExam: [{ start: "2027-10-30", end: "2027-10-30" }] } };
+    const same: ExamSchedule = {
+      ...qnet,
+      category: "공인중개사",
+      dates: { writtenExam: [{ start: "2027-10-30", end: "2027-10-30" }], practicalExam: [{ start: "2027-10-30", end: "2027-10-30" }] },
+    };
     expect(examTargets(same, [...QNET_KINDS]).map((t) => t.text)).toEqual(["공인중개사 시험"]);
   });
 
   it("채용: 마감 달에 '지원' 목표", () => {
-    expect(jobTarget(job)).toEqual({ key: "job:123", text: "한국OO공사 지원", date: "2027-01-05", source: "job" });
+    expect(jobTargets(job, [{ kind: "apply", label: "접수", start: "2026-12-20", end: "2027-01-05" }])).toEqual([
+      { key: "job:123", text: "한국OO공사 지원 마감", date: "2027-01-05", source: "job" },
+    ]);
   });
 });
 
@@ -80,10 +96,44 @@ describe("담기 ↔ 월 목표 연동", () => {
     expect(d.plans["2027-01"]).toBeUndefined();
   });
 
-  it("채용 마감 담기·빼기", () => {
-    let d = ops.addJobDeadline(emptyUserData(), job).data;
-    expect(d.plans["2027-01"].targets?.[0].key).toBe("job:123");
-    d = ops.removeJobDeadline(d, "123");
+  it("채용공고 일정 모두 담기·빼기 (접수 기간 + 전형절차의 발표·면접, 달마다 목표)", () => {
+    const r = ops.addJob(emptyUserData(), job);
+    let d = r.data;
+    expect(r.added.map((i) => i.label)).toEqual(["접수", "서류 합격 발표", "면접"]);
+    expect(d.events.map((e) => [e.title, e.start, e.end ?? null, e.category])).toEqual([
+      ["[채용] 한국OO공사 · 접수", "2026-12-20", "2027-01-05", "job"],
+      ["[채용] 한국OO공사 · 서류 합격 발표", "2027-01-12", null, "result"],
+      ["[채용] 한국OO공사 · 면접", "2027-02-03", null, "exam"],
+    ]);
+    expect(d.plans["2027-01"].targets?.map((t) => t.text)).toEqual(["한국OO공사 지원 마감", "한국OO공사 서류 합격 발표"]);
+    expect(d.plans["2027-02"].targets?.map((t) => t.text)).toEqual(["한국OO공사 면접"]);
+    expect(ops.isJobAdded(d, "123")).toBe(true);
+    expect(ops.addJob(d, job).added).toEqual([]); // 중복 담기 없음
+    d = ops.removeJob(d, "123");
+    expect(d.events).toHaveLength(0);
+    expect(d.plans["2027-01"]).toBeUndefined();
+    expect(d.plans["2027-02"]).toBeUndefined();
+  });
+
+  it("예전 방식(마감일만, job:{id}:deadline)으로 담긴 공고도 담김으로 보고 뺄 수 있다", () => {
+    const old = {
+      ...emptyUserData(),
+      events: [
+        {
+          id: "e1",
+          title: "[채용] 한국OO공사 마감",
+          start: "2027-01-05",
+          category: "job" as const,
+          source: "job" as const,
+          sourceKey: "job:123:deadline",
+          createdAt: "x",
+          updatedAt: "x",
+        },
+      ],
+      plans: { "2027-01": { items: [], targets: [{ key: "job:123", text: "한국OO공사 지원", date: "2027-01-05", source: "job" as const }] } },
+    };
+    expect(ops.isJobAdded(old, "123")).toBe(true);
+    const d = ops.removeJob(old, "123");
     expect(d.events).toHaveLength(0);
     expect(d.plans["2027-01"]).toBeUndefined();
   });

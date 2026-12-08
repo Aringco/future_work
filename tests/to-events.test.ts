@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { examToUserEvents, userEventToFullCalendar } from "@/lib/calendar/to-events";
-import { addedKinds, addExam, addJobDeadline, markJobsSeen, removeExam, setPlan } from "@/lib/storage/operations";
+import { addedKinds, addExam, addJob, markJobsSeen, removeExam, setPlan } from "@/lib/storage/operations";
 import { emptyUserData, MAX_SEEN_JOBS } from "@/lib/storage/schema";
 import type { ExamSchedule } from "@/types/exam";
 import type { JobPosting } from "@/types/job";
@@ -114,12 +114,12 @@ describe("담기 연산", () => {
     expect(removeExam(d, s1.key).data.events).toHaveLength(1);
   });
 
-  it("채용 마감일 담기 (중복 방지)", () => {
-    const job = { id: "307907", title: "공고", institution: "한국농어촌공사", deadline: "2026-12-21", alioUrl: "https://job.alio.go.kr/recruitview.do?idx=307907" } as JobPosting;
-    const a = addJobDeadline(emptyUserData(), job, NOW);
-    expect(a.added).toBe(true);
-    expect(a.data.events[0]).toMatchObject({ title: "[채용] 한국농어촌공사 마감", start: "2026-12-21", category: "job", source: "job" });
-    expect(addJobDeadline(a.data, job, NOW).added).toBe(false);
+  it("채용공고 담기: 시작일 없으면 마감일 하루 (중복 방지)", () => {
+    const job = { id: "307907", title: "공고", institution: "한국농어촌공사", postedAt: null, deadline: "2026-12-21", procedure: null, alioUrl: "https://job.alio.go.kr/recruitview.do?idx=307907" } as JobPosting;
+    const a = addJob(emptyUserData(), job, NOW);
+    expect(a.added).toHaveLength(1);
+    expect(a.data.events[0]).toMatchObject({ title: "[채용] 한국농어촌공사 · 접수 마감", start: "2026-12-21", category: "job", source: "job", sourceKey: "job:307907:apply" });
+    expect(addJob(a.data, job, NOW).added).toHaveLength(0);
   });
 
   it("markJobsSeen: 새 id만 추가, 최대 개수 유지", () => {

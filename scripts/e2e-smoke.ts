@@ -22,7 +22,7 @@ function check(name: string, ok: boolean, detail?: string) {
 }
 
 type Stored = {
-  events: { title: string; source: string; sourceKey?: string }[];
+  events: { title: string; start: string; source: string; sourceKey?: string }[];
   plans: Record<string, { targets?: { key: string; text: string; date: string; source: string }[] }>;
   savedQnetFilters?: { jm?: { jmCd: string; label: string }[] };
 };
@@ -100,6 +100,18 @@ async function main() {
   s = await stored(page);
   check("다시 누르면 달력·목표에서 빠짐", !s.events.some((e) => e.source === "job") && !allTargets(s).some((t) => t.source === "job"));
 
+  // 카드 아무 곳(제목)이나 눌러도 담기·빼기
+  await firstJob.locator("h3").click();
+  await page.waitForTimeout(600);
+  const pressedAfterCardClick = await firstJob.getByRole("button", { name: /달력에서 빼기$/ }).getAttribute("aria-pressed");
+  s = await stored(page);
+  const jobEvents = s.events.filter((e) => e.source === "job");
+  check("카드를 누르면 공고 일정 모두 담기", pressedAfterCardClick === "true" && jobEvents.length >= 1, jobEvents.map((e) => `${e.start} ${e.title.replace(/^\[채용\] /, "")}`).join(" | "));
+  await firstJob.locator("h3").click();
+  await page.waitForTimeout(600);
+  s = await stored(page);
+  check("카드를 다시 누르면 모두 빠짐", !s.events.some((e) => e.source === "job") && !allTargets(s).some((t) => t.source === "job"));
+
   // 공고 상세 → 첨부문서
   await firstJob.getByRole("button", { name: /상세보기$/ }).click();
   const dialog = page.getByRole("dialog");
@@ -108,6 +120,8 @@ async function main() {
   const noFiles = await dialog.getByText("첨부문서가 없습니다.").count();
   const fileItems = dialog.getByRole("list", { name: "첨부문서" }).getByRole("listitem");
   check("공고 상세: 첨부문서 목록", (await fileItems.count()) > 0 || noFiles > 0, `${await fileItems.count()}개`);
+  const scheduleItems = await dialog.getByRole("list", { name: "채용 일정" }).getByRole("listitem").allTextContents();
+  check("공고 상세: 채용 일정 목록", scheduleItems.length >= 1, scheduleItems.join(" | "));
 
   // 첨부문서 미리보기: 모달이 넓어지고 오른쪽에 문서(HWP는 쪽 이미지, PDF는 iframe)가 보인다
   const previewBtn = dialog.getByRole("button", { name: /\.(hwpx?|pdf) 미리보기$/i }).first();
@@ -121,6 +135,22 @@ async function main() {
     const errText = shown ? "" : ((await viewer.getByRole("alert").textContent().catch(() => "")) ?? "");
     check("첨부문서 미리보기 (모달 확장 + 1쪽 표시)", shown > 0 && widthAfter > widthBefore + 100, `${Math.round(widthBefore)}→${Math.round(widthAfter)}px ${errText}`);
     if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/e2e-attachment-preview.png` });
+    // HWP는 쪽 이동 도구: "1 / N쪽", 다음 쪽 → 2쪽
+    const pager = viewer.getByRole("toolbar", { name: "쪽 이동" });
+    if ((await pager.count()) > 0) {
+      const label = ((await pager.textContent()) ?? "").replace(/\s+/g, " ");
+      const totalPages = Number(/\/\s*(\d+)쪽/.exec(label)?.[1] ?? 0);
+      if (totalPages > 1) {
+        await pager.getByRole("button", { name: "다음 쪽" }).click();
+        await viewer.locator("img[alt$='2쪽']").waitFor({ timeout: 20_000 }).catch(() => {});
+        const on2 = (await viewer.locator("img[alt$='2쪽']").count()) > 0 && (await viewer.locator("img[alt$='1쪽']").count()) === 0;
+        await pager.getByRole("button", { name: "이전 쪽" }).click();
+        await viewer.locator("img[alt$='1쪽']").waitFor({ timeout: 20_000 }).catch(() => {});
+        check("미리보기 쪽 이동 (다음 → 2쪽, 이전 → 1쪽)", on2 && (await viewer.locator("img[alt$='1쪽']").count()) > 0, label);
+      } else {
+        check("미리보기 쪽 이동 도구 표시 (1쪽짜리 문서)", /1\s*\/\s*1쪽/.test(label), label);
+      }
+    }
   } else {
     check("첨부문서 미리보기 (미리볼 HWP/PDF 없음 → 건너뜀)", true);
   }
