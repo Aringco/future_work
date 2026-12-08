@@ -23,12 +23,20 @@ export const MAX_JM_PER_REQUEST = 10;
  */
 export const FAVORITE_JM: { jmCd: string; label: string }[] = [{ jmCd: "1320", label: "정보처리기사" }];
 
-/** Q-net이 제공하지 않는 시험 (시행기관이 다름). 검색 시 안내용 */
-export const NON_QNET_EXAMS: { keyword: string; name: string; agency: string; url: string }[] = [
-  { keyword: "빅데이터", name: "빅데이터분석기사", agency: "한국데이터산업진흥원", url: "https://www.dataq.or.kr" },
-  { keyword: "데이터", name: "데이터분석 전문가(ADP/ADsP)·SQL 전문가(SQLP/SQLD)", agency: "한국데이터산업진흥원", url: "https://www.dataq.or.kr" },
-  { keyword: "정보보안", name: "정보보안기사·산업기사", agency: "한국인터넷진흥원(KISA)", url: "https://www.kisq.or.kr" },
-  { keyword: "컴퓨터활용", name: "컴퓨터활용능력", agency: "대한상공회의소", url: "https://license.korcham.net" },
-  { keyword: "워드", name: "워드프로세서", agency: "대한상공회의소", url: "https://license.korcham.net" },
-  { keyword: "한국사", name: "한국사능력검정시험", agency: "국사편찬위원회", url: "https://www.historyexam.go.kr" },
+/**
+ * 일정을 자동으로 받을 수 없는 시험. 검색하면 시행기관과 이유를 안내하고 ⑤ 일정 추가로 직접 넣게 한다.
+ * (자동으로 받는 Q-net 밖 시험은 config/certs.ts)
+ */
+export const NON_QNET_EXAMS: { keyword: string; name: string; agency: string; url: string; reason: string }[] = [
+  {
+    keyword: "컴퓨터활용",
+    name: "컴퓨터활용능력 1·2급",
+    agency: "대한상공회의소",
+    url: "https://license.korcham.net",
+    reason: "사이트가 자동 수집을 허용하지 않아(robots.txt) 일정을 가져오지 않습니다",
+  },
+  { keyword: "컴활", name: "컴퓨터활용능력 1·2급", agency: "대한상공회의소", url: "https://license.korcham.net", reason: "사이트가 자동 수집을 허용하지 않아(robots.txt) 일정을 가져오지 않습니다" },
+  { keyword: "워드", name: "워드프로세서", agency: "대한상공회의소", url: "https://license.korcham.net", reason: "사이트가 자동 수집을 허용하지 않아(robots.txt) 일정을 가져오지 않습니다" },
+  { keyword: "AICE", name: "AICE(인공지능 능력시험)", agency: "KT·한국경제신문", url: "https://aice.study", reason: "공개된 일정 데이터(페이지·API)가 없어 일정을 가져오지 않습니다" },
+  { keyword: "정보보안", name: "정보보안기사·산업기사", agency: "한국인터넷진흥원(KISA)", url: "https://www.kisq.or.kr", reason: "Q-net·공공데이터에 일정이 없어 가져오지 않습니다" },
 ];

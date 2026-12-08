@@ -46,12 +46,14 @@ export function parseQnetItems(body: string): QnetItem[] {
 
 /** 이름 검색: 공백 무시 부분일치. 앞에서 일치하는 종목을 먼저 */
 export function searchQnetItems(items: QnetItem[], query: string, limit = 20): QnetItem[] {
-  const q = query.replace(/\s+/g, "");
+  const q = query.replace(/\s+/g, "").toLowerCase();
   if (!q) return [];
+  const flat = (s: string) => s.replace(/\s+/g, "").toLowerCase();
   const scored = items
     .map((it) => {
-      const n = it.name.replace(/\s+/g, "");
-      const i = n.indexOf(q);
+      let i = flat(it.name).indexOf(q);
+      // 이름에 없으면 약칭(ADsP, 빅분기 등)으로 — 이름 일치보다 뒤에
+      if (i < 0 && it.aliases?.some((a) => flat(a).includes(q))) i = 100;
       return { it, i };
     })
     .filter((x) => x.i >= 0)

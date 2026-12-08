@@ -50,7 +50,22 @@ export const TOEIC_KIND_ORDER: ExamDateKind[] = ["registration", "additionalRegi
 export const DEFAULT_ADD_KINDS: Record<ExamSchedule["source"], ExamDateKind[]> = {
   qnet: ["writtenRegistration", "writtenExam", "practicalRegistration", "practicalExam", "finalResult"],
   toeic: ["registration", "exam", "scoreRelease"],
+  cert: ["writtenRegistration", "writtenExam", "writtenResult", "practicalRegistration", "practicalExam", "finalResult"],
 };
+
+/** 필기·실기 구분이 없는 시험은 "필기 " 접두어를 뺀다 */
+const SINGLE_STAGE_LABEL: Partial<Record<ExamDateKind, string>> = {
+  writtenRegistration: "접수",
+  writtenAdditionalRegistration: "추가 접수",
+  writtenExam: "시험",
+  writtenResult: "합격 발표",
+  finalResult: "합격 발표",
+};
+
+/** 회차에 맞는 항목 이름 */
+export function kindLabel(s: Pick<ExamSchedule, "singleStage">, kind: ExamDateKind): string {
+  return (s.singleStage && SINGLE_STAGE_LABEL[kind]) || KIND_LABEL[kind];
+}
 
 const REGISTRATION_KINDS = new Set<ExamDateKind>(Object.entries(KIND_CATEGORY).filter(([, c]) => c === "registration").map(([k]) => k as ExamDateKind));
 
@@ -75,10 +90,10 @@ export type ScheduleStatus = { label: string; tone: "green" | "amber" | "neutral
 export function scheduleStatus(s: ExamSchedule, today: string): ScheduleStatus {
   const regs = (Object.entries(s.dates) as [ExamDateKind, DateRange[]][]).filter(([k]) => REGISTRATION_KINDS.has(k)).flatMap(([k, rs]) => rs.map((r) => ({ k, r })));
   const open = regs.find(({ r }) => today >= r.start && today <= r.end);
-  if (open) return { label: `${KIND_LABEL[open.k]} 중`, tone: "green" };
+  if (open) return { label: `${kindLabel(s, open.k)} 중`, tone: "green" };
   const last = lastDate(s);
   if (last && last < today) return { label: "종료", tone: "neutral" };
   const upcoming = regs.filter(({ r }) => r.start > today).sort((a, b) => a.r.start.localeCompare(b.r.start))[0];
-  if (upcoming) return { label: `${KIND_LABEL[upcoming.k]} 예정`, tone: "amber" };
+  if (upcoming) return { label: `${kindLabel(s, upcoming.k)} 예정`, tone: "amber" };
   return { label: "진행 중", tone: "brand" };
 }

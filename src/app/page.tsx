@@ -9,7 +9,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV = [
   { id: "jobs", label: "채용공고" },
-  { id: "qnet", label: "자격증" },
+  { id: "qnet", label: "자격사항" },
   { id: "toeic", label: "토익" },
   { id: "calendar", label: "달력" },
   { id: "add-event", label: "일정 추가" },
@@ -51,7 +51,7 @@ export default function Home() {
 
       <Container component="footer" maxWidth="lg" sx={{ pb: 5 }}>
         <Typography variant="caption" color="text.secondary">
-          데이터 출처: 공공데이터포털(잡알리오), 한국산업인력공단 Q-net, YBM 한국TOEIC위원회. 개인 일정·계획은 이 브라우저에만 저장됩니다.
+          데이터 출처: 공공데이터포털(잡알리오, 교육부 국사편찬위원회 「한국사능력검정시험 일정」 공공누리 제4유형, 한국데이터산업진흥원 「데이터 자격검정 시험 정보」), 한국산업인력공단 Q-net, 한국정보통신진흥협회, 한국정보통신자격협회, YBM 한국TOEIC위원회. 개인 일정·계획은 이 브라우저에만 저장됩니다.
         </Typography>
       </Container>
     </>

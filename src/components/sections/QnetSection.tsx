@@ -22,7 +22,9 @@ import { MAX_JM_PER_REQUEST, NON_QNET_EXAMS } from "@/config/qnet";
 import { useApi } from "@/hooks/useApi";
 import { todayKST } from "@/lib/date";
 import { searchQnetItems } from "@/lib/sources/qnet-items-parse";
-import type { ExamSchedule, QnetItem } from "@/types/exam";
+import { CERT_FAVORITE_PREFIX, CERT_ITEMS } from "@/config/certs";
+import { kindLabel } from "@/lib/exam-kinds";
+import type { ExamDateKind, ExamSchedule, QnetItem } from "@/types/exam";
 import type { QnetFavorite } from "@/types/user-data";
 import { ExamDetailModal, nextRelevantDate, orderSchedules, rangeLine, StatusBadge, toggleExam, type ExamCalendarBridge } from "./exam-shared";
 
@@ -38,33 +40,71 @@ export interface QnetSectionProps {
 
 export function QnetSection(props: QnetSectionProps) {
   return (
-    <AccordionSection id="qnet" index={2} title="국가자격 시험 일정" description="한국산업인력공단 Q-net · 종목을 검색해 관심 종목으로 추가하세요">
+    <AccordionSection
+      id="qnet"
+      index={2}
+      title="자격사항"
+      description="Q-net 국가자격과 한국사·데이터자격·리눅스마스터·네트워크관리사 · 종목을 검색해 관심 종목으로 추가하세요"
+    >
       <QnetBody {...props} />
     </AccordionSection>
   );
 }
 
-/** 입력어와 관련된 Q-net 밖 시험 안내 */
+/** 카드 요약 줄: 한 번 보는 시험은 접수·시험·발표, 나머지는 필기·실기 */
+function scheduleLines(s: ExamSchedule, today: string) {
+  const kinds: ExamDateKind[] = s.singleStage
+    ? ["writtenRegistration", ...(s.dates.writtenAdditionalRegistration?.length ? (["writtenAdditionalRegistration"] as ExamDateKind[]) : []), "writtenExam", "finalResult"]
+    : ["writtenRegistration", "writtenExam", "practicalRegistration", "practicalExam", "finalResult"];
+  return kinds.map((k) => rangeLine(kindLabel(s, k), s.dates[k], today));
+}
+
+/** Q-net 밖 자격을 검색 후보 형식으로 */
+const CERT_OPTIONS: QnetItem[] = CERT_ITEMS.map((c) => ({
+  jmCd: `${CERT_FAVORITE_PREFIX}${c.id}`,
+  name: c.name,
+  series: c.agency,
+  professional: false,
+  aliases: c.aliases,
+  external: true,
+}));
+
+const isCertFav = (f: QnetFavorite) => f.jmCd.startsWith(CERT_FAVORITE_PREFIX);
+
+/** 일정을 자동으로 받을 수 없는 시험 안내 */
 function nonQnetHints(input: string) {
   const q = input.replace(/\s+/g, "");
   if (q.length < 2) return [];
-  return NON_QNET_EXAMS.filter((e) => q.includes(e.keyword) || e.name.replace(/\s+/g, "").includes(q));
+  const hits = NON_QNET_EXAMS.filter((e) => q.includes(e.keyword) || e.name.replace(/\s+/g, "").includes(q));
+  return hits.filter((e, i) => hits.findIndex((x) => x.name === e.name) === i);
 }
 
 function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSectionProps) {
   const [input, setInput] = useState("");
   const [detail, setDetail] = useState<ExamSchedule | null>(null);
   const itemsApi = useApi<QnetItem[]>("/api/qnet/items");
-  const query = favorites.length ? `/api/qnet/schedules?jmCd=${favorites.map((f) => f.jmCd).join(",")}` : null;
-  const { data, meta, error, loading, reload } = useApi<ExamSchedule[]>(query);
+  const options = useMemo(() => [...CERT_OPTIONS, ...(itemsApi.data ?? [])], [itemsApi.data]);
+  // Q-net 종목과 Q-net 밖 자격은 다른 API에서 받아 합친다
+  const qnetFavs = favorites.filter((f) => !isCertFav(f));
+  const certFavs = favorites.filter(isCertFav);
+  const qnetApi = useApi<ExamSchedule[]>(qnetFavs.length ? `/api/qnet/schedules?jmCd=${qnetFavs.map((f) => f.jmCd).join(",")}` : null);
+  const certApi = useApi<ExamSchedule[]>(certFavs.length ? `/api/certs/schedules?ids=${certFavs.map((f) => f.jmCd.slice(CERT_FAVORITE_PREFIX.length)).join(",")}` : null);
+  const parts = [qnetFavs.length ? qnetApi : null, certFavs.length ? certApi : null].filter((x): x is typeof qnetApi => !!x);
+  const data = parts.length && parts.every((p) => p.data || p.error) && parts.some((p) => p.data) ? parts.flatMap((p) => p.data ?? []) : null;
+  const error = parts.length && parts.every((p) => p.error) ? parts.map((p) => p.error).join(" / ") : parts.find((p) => p.error && !p.data)?.error ?? null;
+  const loading = parts.some((p) => p.loading);
+  const fetchedAt = parts.map((p) => p.meta?.fetchedAt).filter((x): x is string => !!x).sort()[0];
+  const reload = (force?: boolean) => parts.forEach((p) => p.reload(force));
+  const notices = certApi.meta?.notices ?? [];
   const today = todayKST();
 
   const ordered = useMemo(() => orderSchedules(data ?? [], today, (s) => nextRelevantDate(s, today)), [data, today]);
+  const credits = useMemo(() => [...new Set((data ?? []).map((s) => s.credit).filter((c): c is string => !!c))], [data]);
   const hints = nonQnetHints(input);
   const full = favorites.length >= MAX_JM_PER_REQUEST;
   const [popupOpen, setPopupOpen] = useState(false);
-  // Q-net에 없는 시험을 찾는 중이면 빈 드롭다운("해당 종목 없음")이 아래 안내를 가리지 않게 닫는다
-  const noMatchWithHint = hints.length > 0 && !!itemsApi.data && searchQnetItems(itemsApi.data, input, 1).length === 0;
+  // 자동으로 못 받는 시험을 찾는 중이면 빈 드롭다운("해당 종목 없음")이 아래 안내를 가리지 않게 닫는다
+  const noMatchWithHint = hints.length > 0 && !!itemsApi.data && searchQnetItems(options, input, 1).length === 0;
 
   const addFavorite = (it: QnetItem) => {
     if (!onFavoritesChange) return;
@@ -79,18 +119,20 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
   return (
     <>
       <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1.5 }}>
-        <LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />
+        <LastUpdated fetchedAt={fetchedAt} loading={loading} onRefresh={() => reload(true)} />
       </Box>
 
       <Autocomplete<QnetItem>
-        options={itemsApi.data ?? []}
+        options={options}
         loading={!itemsApi.data && !itemsApi.error}
         value={null}
         open={popupOpen && !noMatchWithHint}
         onOpen={() => setPopupOpen(true)}
         onClose={() => setPopupOpen(false)}
         inputValue={input}
-        onInputChange={(_, v, reason) => reason !== "reset" && setInput(v)}
+        // 입력창을 벗어나도 검색어를 지우지 않는다 (지우면 아래 안내의 "공식 사이트" 링크가 클릭 전에 사라짐)
+        clearOnBlur={false}
+        onInputChange={(_, v, reason) => (reason === "input" || reason === "clear") && setInput(v)}
         onChange={(_, it) => {
           if (it) addFavorite(it);
           setInput("");
@@ -99,7 +141,7 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
         getOptionLabel={(o) => o.name}
         isOptionEqualToValue={(a, b) => a.jmCd === b.jmCd}
         disabled={full || !onFavoritesChange}
-        noOptionsText={input.trim() ? "Q-net에 해당 종목이 없습니다" : "종목명을 입력하세요"}
+        noOptionsText={input.trim() ? "해당 종목이 없습니다" : "종목명을 입력하세요"}
         loadingText="종목 목록을 불러오는 중…"
         renderOption={(p, o) => {
           const { key, ...rest } = p as typeof p & { key: string };
@@ -107,7 +149,7 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
             <Box component="li" key={key} {...rest} sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
               <span>{o.name}</span>
               <Typography component="span" variant="caption" color="text.secondary">
-                {[o.series, o.professional ? "국가전문" : "국가기술"].filter(Boolean).join(" · ")}
+                {o.external ? o.series : [o.series, o.professional ? "국가전문" : "국가기술"].filter(Boolean).join(" · ")}
               </Typography>
             </Box>
           );
@@ -116,7 +158,7 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
           <TextField
             {...params}
             label={full ? `관심 종목은 ${MAX_JM_PER_REQUEST}개까지` : "자격 종목 검색"}
-            placeholder="예: 정보처리기사, 전기기사, 공인중개사"
+            placeholder="예: 정보처리기사, 한국사, ADsP, 리눅스마스터"
             slotProps={{
               ...params.slotProps,
               input: {
@@ -141,7 +183,7 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
         <Alert severity="info" variant="outlined" sx={{ mt: 1.5 }}>
           {hints.map((h) => (
             <Box key={h.name}>
-              <strong>{h.name}</strong>은(는) {h.agency} 시행 시험이라 Q-net에서 조회할 수 없습니다.{" "}
+              <strong>{h.name}</strong>({h.agency}): {h.reason}.{" "}
               <Link href={h.url} target="_blank" rel="noopener noreferrer" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
                 공식 사이트 <OpenInNewIcon sx={{ fontSize: 12 }} />
               </Link>
@@ -173,13 +215,28 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
         ))}
       </Stack>
 
+      {notices.length > 0 && (
+        <Stack spacing={1} sx={{ mt: 2 }}>
+          {notices.map((n) => (
+            <Alert key={n.message} severity="warning" variant="outlined" role="note">
+              <strong>{n.title}</strong> · {n.message}{" "}
+              {n.href && (
+                <Link href={n.href} target="_blank" rel="noopener noreferrer" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+                  {/data.go.kr/.test(n.href) ? "활용신청 페이지" : "공식 사이트"} <OpenInNewIcon sx={{ fontSize: 12 }} />
+                </Link>
+              )}
+            </Alert>
+          ))}
+        </Stack>
+      )}
+
       <Box sx={{ mt: 2 }}>
-        {!query ? null : error ? (
+        {!parts.length ? null : error ? (
           <ErrorBox message={error} onRetry={() => reload()} />
         ) : !data ? (
           <SkeletonRows rows={3} />
         ) : ordered.length === 0 ? (
-          <EmptyState>관심 종목의 올해 시험 일정이 없습니다.</EmptyState>
+          notices.length && !qnetFavs.length ? null : <EmptyState>관심 종목의 올해 시험 일정이 없습니다.</EmptyState>
         ) : (
           <CardCarousel
             label="자격 시험 회차"
@@ -193,13 +250,7 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
                   subtitle={plan}
                   dimmed={past}
                   badges={<StatusBadge schedule={s} today={today} />}
-                  lines={[
-                    rangeLine("필기 접수", s.dates.writtenRegistration, today),
-                    rangeLine("필기 시험", s.dates.writtenExam, today),
-                    rangeLine("실기 접수", s.dates.practicalRegistration, today),
-                    rangeLine("실기 시험", s.dates.practicalExam, today),
-                    rangeLine("최종 발표", s.dates.finalResult, today),
-                  ]}
+                  lines={scheduleLines(s, today)}
                   added={bridge ? bridge.addedKinds(s.key).size > 0 : undefined}
                   onToggle={bridge ? () => onToast?.(toggleExam(bridge, s)) : undefined}
                   onDetail={() => setDetail(s)}
@@ -211,7 +262,14 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
       </Box>
 
       <Box sx={{ mt: 1.5 }}>
-        <Notice tone="sky">Q-net은 올해 시행 일정만 제공합니다. 끝난 회차는 흐리게 뒤쪽에 표시되고, 다음 해 일정은 공단이 공고하면 자동으로 반영됩니다.</Notice>
+        <Notice tone="sky">
+          Q-net·각 기관은 올해 시행 일정만 제공합니다. 끝난 회차는 흐리게 뒤쪽에 표시되고, 다음 해 일정은 기관이 공고하면 자동으로 반영됩니다.
+          {credits.map((c) => (
+            <Box key={c} component="span" sx={{ display: "block", mt: 0.5, fontSize: 12 }}>
+              {c}
+            </Box>
+          ))}
+        </Notice>
       </Box>
 
       <ExamDetailModal schedule={detail} today={today} link={{ href: QNET_HOME, label: "Q-net 바로가기" }} onClose={() => setDetail(null)} />

@@ -1,6 +1,6 @@
 import type { EventInput } from "@fullcalendar/core";
 import { addDays } from "@/lib/date";
-import { KIND_CATEGORY, KIND_LABEL } from "@/lib/exam-kinds";
+import { KIND_CATEGORY, kindLabel } from "@/lib/exam-kinds";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { EventCategory, EventSource, UserEvent } from "@/types/user-data";
 
@@ -46,11 +46,12 @@ export function examToUserEvents(schedule: ExamSchedule, kinds: ExamDateKind[], 
       const memo = [schedule.category, kind === "exam" && schedule.examTime ? `입실 ${schedule.examTime}` : ""].filter(Boolean).join(" · ");
       events.push({
         id: newId(),
-        title: `${prefix} ${shortName} · ${KIND_LABEL[kind]}${suffix}`,
+        title: `${prefix} ${shortName} · ${kindLabel(schedule, kind)}${suffix}`,
         start: r.start,
         ...(r.end !== r.start ? { end: r.end } : {}),
         category: KIND_CATEGORY[kind],
-        source: schedule.source,
+        // Q-net 밖 자격(cert)도 달력에서는 "자격증" 묶음으로 (저장 형식은 그대로)
+        source: schedule.source === "toeic" ? "toeic" : "qnet",
         sourceKey: examSourceKey(schedule.key, kind, i),
         ...(memo ? { memo } : {}),
         createdAt: ts,

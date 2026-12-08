@@ -1,6 +1,7 @@
 import "server-only";
 
-export type KeyedService = "jobalio" | "qnet";
+/** odcloud = 공공데이터포털 파일데이터 자동변환 API (공통 키 사용, 데이터셋마다 활용신청 필요) */
+export type KeyedService = "jobalio" | "qnet" | "odcloud";
 
 export class MissingKeyError extends Error {
   readonly code = "MISSING_KEY";
@@ -15,7 +16,7 @@ function read(name: string): string {
 
 /** 서비스별 키 → 없으면 공통 키로 폴백. 둘 다 없으면 MissingKeyError */
 export function getServiceKey(service: KeyedService): string {
-  const specific = service === "jobalio" ? read("JOBALIO_SERVICE_KEY") : read("QNET_SERVICE_KEY");
+  const specific = service === "jobalio" ? read("JOBALIO_SERVICE_KEY") : service === "qnet" ? read("QNET_SERVICE_KEY") : "";
   const key = specific || read("DATA_GO_KR_SERVICE_KEY");
   if (!key) throw new MissingKeyError();
   return key;
@@ -27,5 +28,6 @@ export function keyStatus(): Record<KeyedService, boolean> {
   return {
     jobalio: common || !!read("JOBALIO_SERVICE_KEY"),
     qnet: common || !!read("QNET_SERVICE_KEY"),
+    odcloud: common,
   };
 }

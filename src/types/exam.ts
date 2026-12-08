@@ -26,12 +26,28 @@ export interface QnetItem {
   /** 국가전문자격 여부 (false = 국가기술자격) */
   professional: boolean;
   field?: string;
+  /** 검색 보조어 (ADsP, 빅분기 등) */
+  aliases?: string[];
+  /** Q-net 밖 자격 (jmCd가 "cert:{id}") */
+  external?: boolean;
 }
 
+/** Q-net 밖 자격시험 (자격사항 섹션에서 Q-net 종목과 함께 검색·담기) */
+export type CertProvider = "kait" | "icqa" | "hanguksa" | "dataq";
+
 export interface ExamSchedule {
-  /** 고유키. 예) "qnet:E:기사,산업기사(2026년도 제1회)" / "toeic:2026-12-13" */
+  /** 고유키. 예) "qnet:E:기사,산업기사(2026년도 제1회)" / "toeic:2026-12-13" / "cert:linux-1:2601" */
   key: string;
-  source: "qnet" | "toeic";
+  /** cert = Q-net 밖 자격 (달력·연간 계획에서는 Q-net과 같은 "자격" 묶음으로 다룬다) */
+  source: "qnet" | "toeic" | "cert";
+  /** source가 cert일 때 어느 기관 데이터인지 */
+  provider?: CertProvider;
+  /** 필기·실기 구분 없이 한 번 보는 시험 (한국사·ADsP 등). 화면에서 "필기 접수" 대신 "접수"로 표시 */
+  singleStage?: boolean;
+  /** 원문 확인용 공식 사이트 */
+  link?: { href: string; label: string };
+  /** 출처 표시 (공공누리 등 이용 조건) */
+  credit?: string;
   name: string;
   /** 등급명 또는 종목명 */
   category?: string;

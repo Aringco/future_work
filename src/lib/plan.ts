@@ -26,6 +26,8 @@ export function examTargets(s: ExamSchedule, kinds: ExamDateKind[]): PlanTarget[
   }
   const written = kinds.includes("writtenExam") ? s.dates.writtenExam?.[0] : undefined;
   const practical = kinds.includes("practicalExam") ? s.dates.practicalExam?.[0] : undefined;
+  // 한국사·ADsP처럼 한 번 보는 시험은 "응시"
+  if (s.singleStage) return written ? [{ key: s.key, text: `${name} 응시`, date: written.start, source: "qnet" }] : [];
   if (written && practical && written.start === practical.start) return [{ key: s.key, text: `${name} 시험`, date: written.start, source: "qnet" }];
   const out: PlanTarget[] = [];
   if (written) out.push({ key: s.key, text: `${name} 필기`, date: written.start, source: "qnet" });

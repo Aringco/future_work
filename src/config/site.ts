@@ -3,6 +3,7 @@ export const CACHE_SECONDS = {
   jobs: 60 * 60, // 1시간
   qnet: 60 * 60 * 24, // 24시간
   toeic: 60 * 60 * 24, // 24시간
+  certs: 60 * 60 * 24, // 24시간 (KAIT·ICQA 페이지, 공공데이터포털 자격 일정)
   qnetItems: 60 * 60 * 24 * 7, // 7일 (종목 목록)
 } as const;
 

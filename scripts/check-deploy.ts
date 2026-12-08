@@ -34,6 +34,23 @@ const checks: Check[] = [
     verify: (b) => (Array.isArray(b.data) ? null : "응답 형식이 다릅니다"),
   },
   {
+    name: "리눅스마스터·네트워크관리사 (KAIT·ICQA 페이지)",
+    path: "/api/certs/schedules?ids=linux-1,network-1",
+    verify: (b) => {
+      const notices = (b.notices as { message: string }[] | undefined) ?? [];
+      if (notices.length) return notices.map((n) => n.message).join(" / ");
+      return Array.isArray(b.data) && b.data.length > 0 ? null : "일정이 비어 있습니다";
+    },
+  },
+  {
+    name: "한국사·데이터자격검정 (공공데이터포털)",
+    path: "/api/certs/schedules?ids=hanguksa,adsp",
+    verify: (b) => {
+      const notices = (b.notices as { message: string }[] | undefined) ?? [];
+      return notices.length ? notices.map((n) => n.message).join(" / ") : null;
+    },
+  },
+  {
     name: "토익 일정",
     path: "/api/toeic/schedules",
     verify: (b) => {

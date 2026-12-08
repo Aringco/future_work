@@ -52,7 +52,8 @@ export const userDataSchema = z.object({
     .object({
       tab: z.string().optional(),
       jm: z
-        .array(z.object({ jmCd: z.string().regex(/^\d{3,5}$/), label: z.string().min(1).max(100) }))
+        // Q-net 종목코드(숫자) 또는 Q-net 밖 자격 "cert:{id}"
+        .array(z.object({ jmCd: z.string().regex(/^(\d{3,5}|cert:[a-z0-9-]{2,40})$/), label: z.string().min(1).max(100) }))
         .max(10)
         .optional(),
     })

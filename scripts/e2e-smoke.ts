@@ -47,6 +47,8 @@ const cards = (page: Page, id: string): Locator => page.locator(`#${id} [role=li
 async function main() {
   const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "msedge", headless: true });
   const context = await browser.newContext({ locale: "ko-KR", timezoneId: "Asia/Seoul", viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  // 외부 공식 사이트는 실제로 열지 않고 가짜 응답 (링크 동작만 확인)
+  await context.route(/license.korcham.net/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<title>external</title>" }));
   const page = await context.newPage();
   const consoleProblems: string[] = [];
   page.on("console", (m) => {
@@ -183,10 +185,26 @@ async function main() {
   s = await stored(page);
   const qnetAfter = await cards(page, "qnet").count();
   check("종목 검색 → 관심 종목 추가", !!s.savedQnetFilters?.jm?.some((j) => j.jmCd === "2290") && qnetAfter > qnetBefore, `${qnetBefore}→${qnetAfter}장`);
-  await combo.fill("빅데이터");
-  await page.waitForTimeout(300);
-  check("빅데이터분석기사 → Q-net 미제공 안내", (await page.locator("#qnet").getByText(/한국데이터산업진흥원/).count()) > 0);
+
+  // Q-net 밖 자격(리눅스마스터)도 같은 검색창에서 추가 → 카드
+  await combo.fill("리눅스");
+  await page.getByRole("option", { name: /리눅스마스터 1급/ }).click({ timeout: 20_000 });
+  await page.locator("#qnet [role=listitem] h3", { hasText: "리눅스마스터 1급" }).first().waitFor({ timeout: 60_000 }).catch(() => {});
+  await page.waitForTimeout(800); // 저장은 300ms 뒤에 (debounce)
+  s = await stored(page);
+  const linuxCards = await page.locator("#qnet [role=listitem] h3", { hasText: "리눅스마스터 1급" }).count();
+  check("리눅스마스터 검색 → 관심 종목 + 회차 카드", !!s.savedQnetFilters?.jm?.some((j) => j.jmCd === "cert:linux-1") && linuxCards > 0, `${linuxCards}장`);
+
+  // 자동 수집이 안 되는 시험(컴활): 안내 + 공식 사이트 링크가 새 탭으로 열림 (검색어가 지워지지 않아야 함)
+  await combo.fill("컴퓨터활용");
+  await page.waitForTimeout(400);
+  check("컴퓨터활용능력 → 자동 수집 불가 안내", (await page.locator("#qnet").getByText(/대한상공회의소/).count()) > 0);
   check("안내가 보일 때 빈 드롭다운이 안내를 가리지 않음", (await page.locator(".MuiAutocomplete-popper").count()) === 0);
+  const popupP = context.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+  await page.locator("#qnet").getByRole("link", { name: /공식 사이트/ }).first().click();
+  const popup = await popupP;
+  check("안내의 공식 사이트 링크가 새 탭으로 열림", !!popup && /korcham/.test(popup.url()) && (await combo.inputValue()) === "컴퓨터활용", popup?.url() ?? "열리지 않음");
+  await popup?.close();
   await combo.fill("");
   await page.keyboard.press("Escape");
 
