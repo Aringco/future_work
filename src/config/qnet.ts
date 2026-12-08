@@ -17,6 +17,9 @@ export const DEFAULT_GRADE: QnetGrade = "E";
 /** 한 번에 일정을 조회할 수 있는 최대 종목 수 */
 export const MAX_JM_PER_REQUEST = 10;
 
+/** 일정 API가 한 번에 받는 종목 수 (관심 종목 10개 + 관심 종목에서 뺐지만 달력에 담긴 회차의 종목) */
+export const MAX_SCHEDULE_CODES = 20;
+
 /**
  * 처음 방문했을 때 보여 줄 관심 종목. 이후에는 사용자가 검색해 추가·삭제한 목록(브라우저 저장)을 쓴다.
  * TODO(사용자): 기본 관심 종목 추가. 예) { jmCd: "2290", label: "정보처리산업기사" }
@@ -38,5 +41,11 @@ export const NON_QNET_EXAMS: { keyword: string; name: string; agency: string; ur
   { keyword: "컴활", name: "컴퓨터활용능력 1·2급", agency: "대한상공회의소", url: "https://license.korcham.net", reason: "사이트가 자동 수집을 허용하지 않아(robots.txt) 일정을 가져오지 않습니다" },
   { keyword: "워드", name: "워드프로세서", agency: "대한상공회의소", url: "https://license.korcham.net", reason: "사이트가 자동 수집을 허용하지 않아(robots.txt) 일정을 가져오지 않습니다" },
   { keyword: "AICE", name: "AICE(인공지능 능력시험)", agency: "KT·한국경제신문", url: "https://aice.study", reason: "공개된 일정 데이터(페이지·API)가 없어 일정을 가져오지 않습니다" },
-  { keyword: "정보보안", name: "정보보안기사·산업기사", agency: "한국인터넷진흥원(KISA)", url: "https://www.kisq.or.kr", reason: "Q-net·공공데이터에 일정이 없어 가져오지 않습니다" },
+  {
+    keyword: "정보보안",
+    name: "정보보안기사·산업기사",
+    agency: "한국방송통신전파진흥원(KCA)",
+    url: "https://www.cq.or.kr",
+    reason: "Q-net·공공데이터포털에 일정 데이터가 없고, 시행기관 사이트가 자동 수집을 허용하지 않아(robots.txt) 가져오지 않습니다",
+  },
 ];

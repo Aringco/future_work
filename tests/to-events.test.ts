@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { examToUserEvents, userEventToFullCalendar } from "@/lib/calendar/to-events";
+import { examToUserEvents, scheduleKeyOf, userEventToFullCalendar } from "@/lib/calendar/to-events";
 import { addedKinds, addExam, addJob, markJobsSeen, removeExam, setPlan } from "@/lib/storage/operations";
 import { emptyUserData, MAX_SEEN_JOBS } from "@/lib/storage/schema";
 import type { ExamSchedule } from "@/types/exam";
@@ -134,5 +134,15 @@ describe("담기 연산", () => {
     const d = setPlan(emptyUserData(), "2026-12", { goal: "토익 800", items: [] });
     expect(d.plans["2026-12"].goal).toBe("토익 800");
     expect(setPlan(d, "2026-12", { goal: " ", items: [] }).plans).toEqual({});
+  });
+});
+
+describe("scheduleKeyOf (이벤트 → 회차 키)", () => {
+  it("Q-net·자격·토익 이벤트의 회차 키, 채용·직접 입력은 빈 문자열", () => {
+    expect(scheduleKeyOf("qnet:jm1320:2026년 정기 기사 3회:writtenExam:0")).toBe("qnet:jm1320:2026년 정기 기사 3회");
+    expect(scheduleKeyOf("cert:linux-1:2601:practicalExam:0")).toBe("cert:linux-1:2601");
+    expect(scheduleKeyOf("toeic:2026-12-13:exam:0")).toBe("toeic:2026-12-13");
+    expect(scheduleKeyOf("job:307907:apply")).toBe("");
+    expect(scheduleKeyOf("")).toBe("");
   });
 });

@@ -3,7 +3,9 @@ import { unstable_cache } from "next/cache";
 import { CERT_SOURCES, DATAQ_DATASET, HANGUKSA_DATASET, ICQA_NETWORK_URL, KAIT_LINUX_URL, ODCLOUD_BASE } from "@/config/certs";
 import { CACHE_SECONDS } from "@/config/site";
 import { buildDataGoKrUrl } from "@/lib/datagokr";
+import { todayKST } from "@/lib/date";
 import { getServiceKey } from "@/lib/env";
+import { lastDate } from "@/lib/exam-kinds";
 import { fetchText, UpstreamError } from "@/lib/http";
 import type { CertProvider, ExamSchedule } from "@/types/exam";
 import { parseDataqRows, parseHanguksaRows, parseIcqaNetwork, parseKaitLinux, type OdcloudRow } from "./cert-parse";
@@ -63,7 +65,7 @@ const FETCHERS: Record<CertProvider, () => Promise<Fetched>> = {
   ),
   dataq: unstable_cache(
     async () => ({ items: parseDataqRows(await odcloudRows(DATAQ_DATASET, "한국데이터산업진흥원_데이터 자격검정 시험 정보")), fetchedAt: new Date().toISOString() }),
-    ["cert-dataq-v1"],
+    ["cert-dataq-v2"],
     cacheOpts,
   ),
 };
@@ -78,13 +80,15 @@ export interface CertResult {
 /** 필요한 출처만 받아 합친다. 한 출처가 실패해도 다른 출처 결과는 돌려준다 */
 export async function fetchCerts(providers: CertProvider[]): Promise<CertResult> {
   const results = await Promise.allSettled(providers.map((p) => FETCHERS[p]()));
+  const yearStart = `${todayKST().slice(0, 4)}-01-01`;
   const items: ExamSchedule[] = [];
   const times: string[] = [];
   const notices: CertResult["notices"] = [];
   results.forEach((r, i) => {
     const p = providers[i];
     if (r.status === "fulfilled") {
-      items.push(...r.value.items);
+      // 공공데이터는 2006년부터 전 회차가 오므로 올해(1월 1일) 이후 일정이 있는 회차만
+      items.push(...r.value.items.filter((s) => (lastDate(s) ?? "") >= yearStart));
       times.push(r.value.fetchedAt);
       return;
     }

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { certById } from "@/config/certs";
-import { MAX_JM_PER_REQUEST } from "@/config/qnet";
+import { MAX_SCHEDULE_CODES } from "@/config/qnet";
 import { failFrom, ok } from "@/lib/api-response";
 import { tryManualRefresh } from "@/lib/refresh-guard";
 import { certIdOf } from "@/lib/sources/cert-parse";
@@ -10,7 +10,7 @@ import type { CertProvider } from "@/types/exam";
 
 export const dynamic = "force-dynamic";
 
-/** ids=linux-1,hanguksa (config/certs.ts의 id, 최대 10개) */
+/** ids=linux-1,hanguksa (config/certs.ts의 id, 최대 MAX_SCHEDULE_CODES개) */
 const idsSchema = z
   .string()
   .transform((s) => [...new Set(s.split(",").map((v) => v.trim()).filter(Boolean))])
@@ -18,7 +18,7 @@ const idsSchema = z
     z
       .array(z.string().refine((id) => !!certById(id), "알 수 없는 자격 종목"))
       .min(1)
-      .max(MAX_JM_PER_REQUEST),
+      .max(MAX_SCHEDULE_CODES),
   );
 
 /** Q-net 밖 자격시험 일정 (리눅스마스터·네트워크관리사·한국사·데이터자격검정) */

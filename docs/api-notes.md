@@ -223,7 +223,9 @@
 | 데이터자격검정(ADsP 등) | 공공데이터포털 파일데이터 15062838 → odcloud 경로 2개(`uddi:aca01695-…`, `uddi:203e0beb-…`) | 이용허락 제한 없음, 연 1회 갱신(2026-01-08 수정). 활용신청 필요. `dataq.or.kr`은 robots.txt가 `/` 외 전부 Disallow라 직접 수집하지 않음 |
 | 컴퓨터활용능력·워드 | — | `license.korcham.net/robots.txt` `Disallow: /kor/` → 수집 안 함 |
 | AICE | — | 공개 일정 페이지·API 없음(로그인용 내부 API만) → 수집 안 함 |
+| 정보보안기사·산업기사 | — | Q-net 종목 목록(613개)에 없음. 시행기관이 한국방송통신전파진흥원으로, www.kisq.or.kr은 DNS 없음. https://www.cq.or.kr/robots.txt = User-Agent: * / Disallow: / → 수집 안 함. 공공데이터포털에는 출제기준 PDF(15140079)만 있고 일정 데이터 없음 |
 
 - odcloud 스키마: `https://infuser.odcloud.kr/oas/docs?namespace=15155201/v1` (한국사: 제목·시험연도·회차·원서접수일시(from/to)·취소좌석접수일시(from/to)·시험일시·합격자발표), `…namespace=15062838/v1` (순번·시험명·시험구분·회차·시험일·시험시작시간·접수시작일·접수마감일·시험장소·합격자발표일·시험유형)
 - 파일 직접 내려받기(`/cmm/cmm/fileDownload.do`)는 `check-limit.json` + 캡차가 걸려 있어 쓰지 않는다
+- 실제 응답 (활용신청 후 확인): 한국사 48행(2017~2026, 날짜 "2026-04-21 10:00"), 데이터자격검정 947행(2006~2026). 데이터자격검정은 필기·실기가 별도 행("데이터 분석 전문가(ADP)-실기", 시험유형 "필기"/"실기")이며 같은 회차로 묶는다
 - 픽스처: `kait-linux.html`, `icqa-network.html`

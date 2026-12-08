@@ -14,6 +14,7 @@ import { YearPlanSection } from "@/components/sections/YearPlanSection";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import { UserDataProvider, useUserData } from "@/hooks/useUserData";
 import { FAVORITE_JM } from "@/config/qnet";
+import { scheduleKeyOf } from "@/lib/calendar/to-events";
 import type { JobPosting } from "@/types/job";
 
 export function Dashboard() {
@@ -30,9 +31,14 @@ function DashboardSections() {
   const ud = useUserData();
   const toast = useToast();
 
+  // 달력에 담긴 시험 회차 키 (관심 종목에서 빼도 담긴 회차 카드는 계속 보이게)
+  const addedScheduleKeys = useMemo(
+    () => new Set(ud.data.events.filter((e) => e.source === "qnet" || e.source === "toeic").map((e) => scheduleKeyOf(e.sourceKey ?? "")).filter(Boolean)),
+    [ud.data.events],
+  );
   const bridge = useMemo<ExamCalendarBridge | undefined>(
-    () => (ud.loaded ? { addedKinds: ud.addedKinds, onAdd: ud.addExam, onRemove: ud.removeExam } : undefined),
-    [ud.loaded, ud.addedKinds, ud.addExam, ud.removeExam],
+    () => (ud.loaded ? { addedKinds: ud.addedKinds, onAdd: ud.addExam, onRemove: ud.removeExam, addedScheduleKeys } : undefined),
+    [ud.loaded, ud.addedKinds, ud.addExam, ud.removeExam, addedScheduleKeys],
   );
 
   // 달력 ↔ 일정 추가 폼 ↔ 연간 계획 사이의 연결 상태

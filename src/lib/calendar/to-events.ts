@@ -29,6 +29,12 @@ export function examSourceKey(scheduleKey: string, kind: ExamDateKind, index: nu
   return `${scheduleKey}:${kind}:${index}`;
 }
 
+/** examSourceKey의 반대: 이벤트 sourceKey → 회차 키 (시험 이벤트가 아니면 "") */
+export function scheduleKeyOf(sourceKey: string): string {
+  const m = /^(.+):[A-Za-z]+:\d+$/.exec(sourceKey);
+  return m && /^(qnet|toeic|cert):/.test(m[1]) ? m[1] : "";
+}
+
 function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }

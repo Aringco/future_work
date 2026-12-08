@@ -90,20 +90,22 @@ describe("공공데이터포털 행", () => {
     expect(dataqItemId("기타")).toBeNull();
   });
 
-  it("데이터자격검정: 빅데이터분석기사 필기·실기 한 회차로, ADsP는 단일", () => {
+  it("데이터자격검정 (실제 형식): 필기·실기 별도 행을 한 회차로, 실기 없는 종목은 단일", () => {
     const items = parseDataqRows([
-      { 시험명: "빅데이터분석기사", 시험구분: "필기", 회차: 13, 시험일: "2026-09-05", 접수시작일: "2026-08-03", 접수마감일: "2026-08-07", 합격자발표일: "2026-09-25" },
-      { 시험명: "빅데이터분석기사", 시험구분: "실기", 회차: 13, 시험일: "2026-11-28", 접수시작일: "2026-10-26", 접수마감일: "2026-10-30", 합격자발표일: "2026-12-18" },
-      { 시험명: "데이터분석 준전문가", 시험구분: "", 회차: 51, 시험일: "2026-11-14", 접수시작일: "2026-10-12", 접수마감일: "2026-10-16", 합격자발표일: "2026-12-04" },
+      { 순번: 940, 시험구분: "일반검정", 시험명: "데이터 분석 전문가(ADP)", 시험유형: "필기", 회차: 37, 시험일: "2026-08-22", 접수시작일: "2026-07-20", 접수마감일: "2026-07-24", 합격자발표일: "2026-09-11" },
+      { 순번: 944, 시험구분: "일반검정", 시험명: "데이터 분석 전문가(ADP)-실기", 시험유형: "실기", 회차: 37, 시험일: "2026-10-17", 접수시작일: "2026-09-14", 접수마감일: "2026-09-18", 합격자발표일: "2026-11-13" },
+      { 순번: 945, 시험구분: "일반검정", 시험명: "데이터분석 준전문가(ADsP)", 시험유형: "필기", 회차: 51, 시험일: "2026-10-31", 접수시작일: "2026-09-28", 접수마감일: "2026-10-02", 합격자발표일: "2026-11-20" },
+      { 순번: 2, 시험구분: "일반검정", 시험명: "DAP(국가공인 데이터아키텍처 전문가)", 시험유형: "필기", 회차: 1, 시험일: "2006-03-25", 접수시작일: "2005-12-26", 접수마감일: "2006-01-25", 합격자발표일: "2006-04-25" },
     ]);
-    const big = items.find((s) => s.key === "cert:bigdata:2026-13")!;
-    expect(big.singleStage).toBe(false);
-    expect(big.dates.writtenExam?.[0].start).toBe("2026-09-05");
-    expect(big.dates.writtenResult?.[0].start).toBe("2026-09-25");
-    expect(big.dates.practicalExam?.[0].start).toBe("2026-11-28");
-    expect(big.dates.finalResult?.[0].start).toBe("2026-12-18");
-    const adsp = items.find((s) => s.key === "cert:adsp:2026-51")!;
+    const adp = items.find((s) => s.key === "cert:adp:37")!;
+    expect(adp).toMatchObject({ singleStage: false, name: "데이터분석 전문가(ADP) · 제37회" });
+    expect(adp.dates.writtenExam?.[0].start).toBe("2026-08-22");
+    expect(adp.dates.writtenResult?.[0].start).toBe("2026-09-11");
+    expect(adp.dates.practicalRegistration).toEqual([{ start: "2026-09-14", end: "2026-09-18" }]);
+    expect(adp.dates.finalResult?.[0].start).toBe("2026-11-13");
+    const adsp = items.find((s) => s.key === "cert:adsp:51")!;
     expect(adsp.singleStage).toBe(true);
-    expect(adsp.dates.finalResult?.[0].start).toBe("2026-12-04");
+    expect(adsp.dates.finalResult?.[0].start).toBe("2026-11-20");
+    expect(items.find((s) => s.key === "cert:dap:1")?.category).toBe("데이터아키텍처 전문가(DAP)");
   });
 });

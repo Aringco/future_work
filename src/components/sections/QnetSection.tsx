@@ -69,7 +69,13 @@ const CERT_OPTIONS: QnetItem[] = CERT_ITEMS.map((c) => ({
   external: true,
 }));
 
-const isCertFav = (f: QnetFavorite) => f.jmCd.startsWith(CERT_FAVORITE_PREFIX);
+/** 회차 키 → 관심 종목 코드 ("qnet:jm1320:…" → "1320", "cert:linux-1:2601" → "cert:linux-1") */
+function scheduleCode(key: string): string {
+  const q = /^qnet:jm(\d{3,5}):/.exec(key);
+  if (q) return q[1];
+  const c = /^cert:([a-z0-9-]+):/.exec(key);
+  return c ? `${CERT_FAVORITE_PREFIX}${c[1]}` : "";
+}
 
 /** 일정을 자동으로 받을 수 없는 시험 안내 */
 function nonQnetHints(input: string) {
@@ -84,13 +90,28 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
   const [detail, setDetail] = useState<ExamSchedule | null>(null);
   const itemsApi = useApi<QnetItem[]>("/api/qnet/items");
   const options = useMemo(() => [...CERT_OPTIONS, ...(itemsApi.data ?? [])], [itemsApi.data]);
+  // 불러올 종목 = 관심 종목 + 달력에 담긴 회차의 종목 (관심 종목에서 빼도 담은 회차 카드는 남긴다)
+  const added = bridge?.addedScheduleKeys;
+  const favCodes = useMemo(() => new Set(favorites.map((f) => f.jmCd)), [favorites]);
+  const { qnetCodes, certIds } = useMemo(() => {
+    const codes = new Set(favCodes);
+    for (const k of added ?? []) {
+      const c = scheduleCode(k);
+      if (c) codes.add(c);
+    }
+    const all = [...codes].sort();
+    return {
+      qnetCodes: all.filter((c) => !c.startsWith(CERT_FAVORITE_PREFIX)).join(","),
+      certIds: all.filter((c) => c.startsWith(CERT_FAVORITE_PREFIX)).map((c) => c.slice(CERT_FAVORITE_PREFIX.length)).join(","),
+    };
+  }, [favCodes, added]);
   // Q-net 종목과 Q-net 밖 자격은 다른 API에서 받아 합친다
-  const qnetFavs = favorites.filter((f) => !isCertFav(f));
-  const certFavs = favorites.filter(isCertFav);
-  const qnetApi = useApi<ExamSchedule[]>(qnetFavs.length ? `/api/qnet/schedules?jmCd=${qnetFavs.map((f) => f.jmCd).join(",")}` : null);
-  const certApi = useApi<ExamSchedule[]>(certFavs.length ? `/api/certs/schedules?ids=${certFavs.map((f) => f.jmCd.slice(CERT_FAVORITE_PREFIX.length)).join(",")}` : null);
-  const parts = [qnetFavs.length ? qnetApi : null, certFavs.length ? certApi : null].filter((x): x is typeof qnetApi => !!x);
-  const data = parts.length && parts.every((p) => p.data || p.error) && parts.some((p) => p.data) ? parts.flatMap((p) => p.data ?? []) : null;
+  const qnetApi = useApi<ExamSchedule[]>(qnetCodes ? `/api/qnet/schedules?jmCd=${qnetCodes}` : null);
+  const certApi = useApi<ExamSchedule[]>(certIds ? `/api/certs/schedules?ids=${certIds}` : null);
+  const parts = [qnetCodes ? qnetApi : null, certIds ? certApi : null].filter((x): x is typeof qnetApi => !!x);
+  const merged = parts.length && parts.every((p) => p.data || p.error) && parts.some((p) => p.data) ? parts.flatMap((p) => p.data ?? []) : null;
+  // 관심 종목의 회차 전부 + 관심 종목이 아니어도 담은 회차
+  const data = useMemo(() => merged?.filter((s) => favCodes.has(scheduleCode(s.key)) || added?.has(s.key)) ?? null, [merged, favCodes, added]);
   const error = parts.length && parts.every((p) => p.error) ? parts.map((p) => p.error).join(" / ") : parts.find((p) => p.error && !p.data)?.error ?? null;
   const loading = parts.some((p) => p.loading);
   const fetchedAt = parts.map((p) => p.meta?.fetchedAt).filter((x): x is string => !!x).sort()[0];
@@ -222,7 +243,7 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
               <strong>{n.title}</strong> · {n.message}{" "}
               {n.href && (
                 <Link href={n.href} target="_blank" rel="noopener noreferrer" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
-                  {/data.go.kr/.test(n.href) ? "활용신청 페이지" : "공식 사이트"} <OpenInNewIcon sx={{ fontSize: 12 }} />
+                  {/data\.go\.kr/.test(n.href) ? "활용신청 페이지" : "공식 사이트"} <OpenInNewIcon sx={{ fontSize: 12 }} />
                 </Link>
               )}
             </Alert>
@@ -236,7 +257,7 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
         ) : !data ? (
           <SkeletonRows rows={3} />
         ) : ordered.length === 0 ? (
-          notices.length && !qnetFavs.length ? null : <EmptyState>관심 종목의 올해 시험 일정이 없습니다.</EmptyState>
+          notices.length && !qnetCodes ? null : <EmptyState>관심 종목의 올해 시험 일정이 없습니다.</EmptyState>
         ) : (
           <CardCarousel
             label="자격 시험 회차"

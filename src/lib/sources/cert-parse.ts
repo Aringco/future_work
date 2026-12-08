@@ -5,7 +5,7 @@
  * - 한국사·데이터자격검정: 공공데이터포털 오픈API(odcloud) 행
  */
 import * as cheerio from "cheerio";
-import { CERT_SOURCES } from "@/config/certs";
+import { CERT_ITEMS, CERT_SOURCES } from "@/config/certs";
 import { parseYmd, type DateRange } from "@/lib/date";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 
@@ -213,6 +213,9 @@ export function parseHanguksaRows(rows: OdcloudRow[]): ExamSchedule[] {
   return out;
 }
 
+/** 카드 제목은 목록의 표준 이름 ("DAP(국가공인 데이터아키텍처 전문가)" → "데이터아키텍처 전문가(DAP)") */
+const CERT_NAMES: Record<string, string> = Object.fromEntries(CERT_ITEMS.map((c) => [c.id, c.name]));
+
 /** 데이터자격검정 시험명 → 종목 id */
 export function dataqItemId(name: string): string | null {
   const n = name.replace(/\s+/g, "");
@@ -228,41 +231,53 @@ export function dataqItemId(name: string): string | null {
 
 /**
  * 데이터자격검정 시험 정보 (시험명, 시험구분, 회차, 시험일, 접수시작일, 접수마감일, 합격자발표일, 시험유형)
- * 빅데이터분석기사는 필기/실기를 한 회차로 묶고, 나머지는 한 번 보는 시험으로 표시한다.
+ * 실제 데이터: 필기·실기가 별도 행 ("데이터 분석 전문가(ADP)-실기", 시험유형 "필기"/"실기"), 2006년부터 전 회차.
+ * 같은 종목·회차의 필기·실기를 한 회차로 묶고, 실기가 없는 종목(ADsP·SQLD 등)은 한 번 보는 시험으로 표시한다.
  */
 export function parseDataqRows(rows: OdcloudRow[]): ExamSchedule[] {
-  const byKey = new Map<string, ExamSchedule>();
+  const groups = new Map<string, { id: string; round: number; name: string; written?: OdcloudRow; practical?: OdcloudRow }>();
   for (const r of rows) {
-    const name = String(r["시험명"] ?? "");
-    const id = dataqItemId(name);
+    const raw = String(r["시험명"] ?? "");
+    const id = dataqItemId(raw);
     const round = Number(r["회차"]);
-    const exam = day(r["시험일"]);
-    if (!id || !round || !exam) continue;
-    const year = exam.start.slice(0, 4);
-    const key = `cert:${id}:${year}-${round}`;
-    const stageText = `${r["시험구분"] ?? ""} ${r["시험유형"] ?? ""}`;
-    const practical = id === "bigdata" && /실기/.test(stageText);
-    const s =
-      byKey.get(key) ??
-      ({
-        key,
-        source: "cert",
-        provider: "dataq",
-        singleStage: id !== "bigdata",
-        name: `${name.trim()} · 제${round}회`,
-        category: name.trim(),
-        dates: {},
-        link: { href: CERT_SOURCES.dataq.href, label: CERT_SOURCES.dataq.label },
-        credit: CERT_SOURCES.dataq.credit,
-      } satisfies ExamSchedule);
-    const reg = range(r["접수시작일"], r["접수마감일"]);
-    const res = day(r["합격자발표일"]);
-    put(s.dates, practical ? "practicalRegistration" : "writtenRegistration", reg);
-    put(s.dates, practical ? "practicalExam" : "writtenExam", exam);
-    put(s.dates, practical || id !== "bigdata" ? "finalResult" : "writtenResult", res);
-    byKey.set(key, s);
+    if (!id || !round || !parseYmd(r["시험일"])) continue;
+    const practical = /실기/.test(String(r["시험유형"] ?? "")) || /-\s*실기\s*$/.test(raw);
+    const key = `cert:${id}:${round}`;
+    const g = groups.get(key) ?? { id, round, name: raw.replace(/\s*-\s*(필기|실기)\s*$/, "").trim() };
+    // 같은 행이 여러 버전 경로에 있으면 뒤의 것으로 (내용은 같다)
+    if (practical) g.practical = r;
+    else g.written = r;
+    groups.set(key, g);
   }
-  return [...byKey.values()];
+  const out: ExamSchedule[] = [];
+  for (const [key, g] of groups) {
+    const single = !g.practical;
+    const dates: ExamSchedule["dates"] = {};
+    if (g.written) {
+      put(dates, "writtenRegistration", range(g.written["접수시작일"], g.written["접수마감일"]));
+      put(dates, "writtenExam", day(g.written["시험일"]));
+      put(dates, single ? "finalResult" : "writtenResult", day(g.written["합격자발표일"]));
+    }
+    if (g.practical) {
+      put(dates, "practicalRegistration", range(g.practical["접수시작일"], g.practical["접수마감일"]));
+      put(dates, "practicalExam", day(g.practical["시험일"]));
+      put(dates, "finalResult", day(g.practical["합격자발표일"]));
+    }
+    const item = CERT_NAMES[g.id] ?? g.name;
+    out.push({
+      key,
+      source: "cert",
+      provider: "dataq",
+      // 필기만 있으면 "접수/시험/합격 발표", 실기만 있는 행(필기 면제 회차 등)은 실기로 표시
+      singleStage: single,
+      name: `${item} · 제${g.round}회`,
+      category: item,
+      dates,
+      link: { href: CERT_SOURCES.dataq.href, label: CERT_SOURCES.dataq.label },
+      credit: CERT_SOURCES.dataq.credit,
+    });
+  }
+  return out;
 }
 
 /** 종목 id로 거르기 ("cert:linux-1:2601" → linux-1) */

@@ -18,6 +18,8 @@ export interface ExamCalendarBridge {
   addedKinds: (scheduleKey: string) => ReadonlySet<ExamDateKind>;
   onAdd: (schedule: ExamSchedule, kinds: ExamDateKind[]) => { added: number; skipped: number };
   onRemove: (scheduleKey: string) => number;
+  /** 달력에 담긴 회차 키 전체 */
+  addedScheduleKeys: ReadonlySet<string>;
 }
 
 /** 카드의 [달력에 담기] 한 번으로 담는 항목 (일정에 있는 기본 항목) */

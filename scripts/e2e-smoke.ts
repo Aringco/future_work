@@ -195,6 +195,20 @@ async function main() {
   const linuxCards = await page.locator("#qnet [role=listitem] h3", { hasText: "리눅스마스터 1급" }).count();
   check("리눅스마스터 검색 → 관심 종목 + 회차 카드", !!s.savedQnetFilters?.jm?.some((j) => j.jmCd === "cert:linux-1") && linuxCards > 0, `${linuxCards}장`);
 
+  // 관심 종목(태그)을 지워도 달력에 담은 회차 카드는 남고, 담지 않은 회차는 사라진다
+  const linuxCard = page.locator("#qnet [role=listitem]", { has: page.locator("h3", { hasText: "리눅스마스터 1급" }) }).first();
+  await linuxCard.getByRole("button", { name: /달력에 담기$/ }).click();
+  await page.waitForTimeout(600);
+  await page.locator('#qnet [aria-label="리눅스마스터 1급 관심 종목에서 삭제"]').click();
+  await page.waitForTimeout(1500);
+  const linuxLeft = page.locator("#qnet [role=listitem]", { has: page.locator("h3", { hasText: "리눅스마스터 1급" }) });
+  const leftCount = await linuxLeft.count();
+  const leftAdded = leftCount ? await linuxLeft.first().getByRole("button", { name: /달력에서 빼기$/ }).count() : 0;
+  check("태그를 지워도 담은 회차 카드는 남음", leftCount === 1 && leftAdded === 1, `${linuxCards}장 → ${leftCount}장`);
+  await linuxLeft.first().getByRole("button", { name: /달력에서 빼기$/ }).click();
+  await page.waitForTimeout(1500);
+  check("달력에서 빼면 그 카드도 사라짐", (await linuxLeft.count()) === 0);
+
   // 자동 수집이 안 되는 시험(컴활): 안내 + 공식 사이트 링크가 새 탭으로 열림 (검색어가 지워지지 않아야 함)
   await combo.fill("컴퓨터활용");
   await page.waitForTimeout(400);

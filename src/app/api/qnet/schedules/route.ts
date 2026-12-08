@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { DEFAULT_GRADE, MAX_JM_PER_REQUEST } from "@/config/qnet";
+import { DEFAULT_GRADE, MAX_SCHEDULE_CODES } from "@/config/qnet";
 import { failFrom, ok } from "@/lib/api-response";
 import { tryManualRefresh } from "@/lib/refresh-guard";
 import { fetchQnet, QNET_CACHE_TAG } from "@/lib/sources/qnet";
@@ -8,12 +8,12 @@ import type { ExamSchedule } from "@/types/exam";
 
 export const dynamic = "force-dynamic";
 
-/** jmCd=1320 또는 jmCd=1320,2290 (최대 10개) */
+/** jmCd=1320 또는 jmCd=1320,2290 (최대 MAX_SCHEDULE_CODES개) */
 const jmSchema = z.object({
   jmCd: z
     .string()
     .transform((s) => [...new Set(s.split(",").map((v) => v.trim()).filter(Boolean))])
-    .pipe(z.array(z.string().regex(/^\d{3,5}$/, "종목코드는 숫자 3~5자리")).min(1).max(MAX_JM_PER_REQUEST, `종목은 한 번에 ${MAX_JM_PER_REQUEST}개까지`)),
+    .pipe(z.array(z.string().regex(/^\d{3,5}$/, "종목코드는 숫자 3~5자리")).min(1).max(MAX_SCHEDULE_CODES, `종목은 한 번에 ${MAX_SCHEDULE_CODES}개까지`)),
 });
 const gradeSchema = z.object({ grade: z.enum(["PE", "MC", "E", "C"]).optional().default(DEFAULT_GRADE) });
 
