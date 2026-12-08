@@ -65,7 +65,7 @@ export function QnetSection({ bridge, onToast }: { bridge?: ExamCalendarBridge; 
             {visible.length === 0 ? (
               <EmptyState>올해 남은 회차가 없습니다. 내년 일정은 공개되면 자동으로 표시됩니다.</EmptyState>
             ) : (
-              <div className={`-mx-5 overflow-x-auto sm:mx-0 ${loading ? "opacity-50" : ""}`}>
+              <div className={`relative -mx-5 overflow-x-auto sm:mx-0 ${loading ? "opacity-50" : ""}`}>
                 <table className="w-full min-w-[56rem] text-left text-sm">
                   <thead className="border-b border-slate-200 text-xs text-slate-500">
                     <tr>

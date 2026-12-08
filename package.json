@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "probe": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/probe-apis.ts",
-    "toeic:fallback": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/make-toeic-fallback.ts"
+    "toeic:fallback": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/make-toeic-fallback.ts",
+    "e2e": "tsx scripts/e2e-smoke.ts"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.22",
@@ -39,6 +40,7 @@
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "jsdom": "^31.0.1",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",

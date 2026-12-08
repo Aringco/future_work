@@ -55,7 +55,7 @@ export function ToeicSection({ bridge, onToast }: { bridge?: ExamCalendarBridge;
       ) : visible.length === 0 ? (
         <EmptyState>표시할 시험 일정이 없습니다.</EmptyState>
       ) : (
-        <div className={`-mx-5 max-h-[32rem] overflow-auto sm:mx-0 ${loading ? "opacity-50" : ""}`}>
+        <div className={`relative -mx-5 max-h-[32rem] overflow-auto sm:mx-0 ${loading ? "opacity-50" : ""}`}>
           <table className="w-full min-w-[44rem] text-left text-sm">
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-white text-xs text-slate-500">
               <tr>
@@ -95,10 +95,7 @@ export function ToeicSection({ bridge, onToast }: { bridge?: ExamCalendarBridge;
                       {exam && (
                         <>
                           <div className={past ? "" : "font-semibold text-slate-900"}>{formatYmdKo(exam)}</div>
-                          <div className="text-xs text-slate-500">
-                            {s.examTime ? `${s.examTime} 입실 · ` : ""}
-                            {exam >= today && dDayLabel(exam, today)}
-                          </div>
+                          <div className="text-xs text-slate-500">{[s.examTime && `${s.examTime} 입실`, exam >= today && dDayLabel(exam, today)].filter(Boolean).join(" · ")}</div>
                         </>
                       )}
                     </td>

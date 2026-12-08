@@ -1,7 +1,4 @@
-import { JobSection } from "@/components/sections/JobSection";
-import { QnetSection } from "@/components/sections/QnetSection";
-import { ToeicSection } from "@/components/sections/ToeicSection";
-import { Section } from "@/components/ui/Section";
+import { Dashboard } from "@/components/Dashboard";
 
 const NAV = [
   { id: "jobs", label: "채용공고" },
@@ -31,18 +28,7 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        <JobSection />
-        <QnetSection />
-        <ToeicSection />
-        <Section id="calendar" index={4} title="내 시험 일정 달력">
-          준비 중
-        </Section>
-        <Section id="add-event" index={5} title="일정 추가">
-          준비 중
-        </Section>
-        <Section id="year-plan" index={6} title="연간 월별 계획">
-          준비 중
-        </Section>
+        <Dashboard />
       </main>
 
       <footer className="mx-auto max-w-6xl px-4 pb-10 text-xs text-slate-400 sm:px-6">

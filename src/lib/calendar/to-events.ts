@@ -1,0 +1,85 @@
+import type { EventInput } from "@fullcalendar/core";
+import { addDays } from "@/lib/date";
+import { KIND_CATEGORY, KIND_LABEL } from "@/lib/exam-kinds";
+import type { ExamDateKind, ExamSchedule } from "@/types/exam";
+import type { EventCategory, EventSource, UserEvent } from "@/types/user-data";
+
+export const CATEGORY_META: Record<EventCategory, { label: string; color: string }> = {
+  exam: { label: "시험", color: "#dc2626" },
+  registration: { label: "접수", color: "#2563eb" },
+  result: { label: "발표", color: "#059669" },
+  study: { label: "공부", color: "#7c3aed" },
+  job: { label: "채용", color: "#d97706" },
+  etc: { label: "기타", color: "#475569" },
+};
+
+export const CATEGORY_ORDER: EventCategory[] = ["exam", "registration", "result", "study", "job", "etc"];
+
+export const SOURCE_LABEL: Record<EventSource, string> = {
+  qnet: "자격증",
+  toeic: "토익",
+  manual: "직접 입력",
+  job: "채용",
+};
+
+/** 사용자가 고를 수 있는 색상 팔레트 */
+export const COLOR_PALETTE = ["#dc2626", "#ea580c", "#d97706", "#059669", "#0891b2", "#2563eb", "#7c3aed", "#db2777", "#475569"];
+
+export function examSourceKey(scheduleKey: string, kind: ExamDateKind, index: number): string {
+  return `${scheduleKey}:${kind}:${index}`;
+}
+
+function newId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+/** 시험 일정의 선택한 kind → 달력 이벤트 (kind의 기간마다 1개) */
+export function examToUserEvents(schedule: ExamSchedule, kinds: ExamDateKind[], now: Date = new Date()): UserEvent[] {
+  const ts = now.toISOString();
+  const prefix = schedule.source === "toeic" ? "[토익]" : "[자격]";
+  const shortName = schedule.source === "toeic" ? schedule.name.replace(/\s*TOEIC$/, "") : schedule.name;
+  const events: UserEvent[] = [];
+  for (const kind of kinds) {
+    const ranges = schedule.dates[kind] ?? [];
+    ranges.forEach((r, i) => {
+      const suffix = ranges.length > 1 ? ` ${i + 1}` : "";
+      const memo = [schedule.category, kind === "exam" && schedule.examTime ? `입실 ${schedule.examTime}` : ""].filter(Boolean).join(" · ");
+      events.push({
+        id: newId(),
+        title: `${prefix} ${shortName} · ${KIND_LABEL[kind]}${suffix}`,
+        start: r.start,
+        ...(r.end !== r.start ? { end: r.end } : {}),
+        category: KIND_CATEGORY[kind],
+        source: schedule.source,
+        sourceKey: examSourceKey(schedule.key, kind, i),
+        ...(memo ? { memo } : {}),
+        createdAt: ts,
+        updatedAt: ts,
+      });
+    });
+  }
+  return events;
+}
+
+export function eventColor(e: Pick<UserEvent, "color" | "category">): string {
+  return e.color ?? CATEGORY_META[e.category].color;
+}
+
+/**
+ * 달력 라이브러리용 변환. FullCalendar의 end는 "배타적(exclusive)"이므로 포함 종료일 + 1일로 바꾼다.
+ * 이 변환은 이 함수 한 곳에서만 한다.
+ */
+export function userEventToFullCalendar(e: UserEvent): EventInput {
+  const color = eventColor(e);
+  return {
+    id: e.id,
+    title: e.title,
+    start: e.start,
+    ...(e.end && e.end !== e.start ? { end: addDays(e.end, 1) } : {}),
+    allDay: true,
+    backgroundColor: color,
+    borderColor: color,
+    textColor: "#ffffff",
+    extendedProps: { source: e.source, category: e.category },
+  };
+}

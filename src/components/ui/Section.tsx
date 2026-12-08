@@ -15,7 +15,7 @@ const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"];
 export function Section({ id, index, title, description, actions, children }: SectionProps) {
   const headingId = `${id}-title`;
   return (
-    <section id={id} aria-labelledby={headingId} className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section id={id} aria-labelledby={headingId} className="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
         <div className="min-w-0">
           <h2 id={headingId} className="text-lg font-bold tracking-tight text-slate-900">
