@@ -29,6 +29,7 @@
 |------|------|------|
 | 인증키 파라미터 | `serviceKey` (Decoding 키를 `URLSearchParams`로 1회 인코딩) | ✅ |
 | 오류 응답 형식 | **형식 파라미터(`resultType=json`/`dataFormat=json`)가 있으면 JSON, 없으면 XML.** 루트는 둘 다 `OpenAPI_ServiceResponse.cmmMsgHeader` | ✅ |
+| 성공 응답 형식 | 서비스마다 다르다. 잡알리오는 `{resultCode: 200, result}`, Q-net은 `{response:{header:{resultCode:"00"},body:{items:{item}}}}`. **공통 파서는 오류 감지만** 하고, 성공 응답 파싱은 소스별로 한다 | ✅ |
 | 오류 필드 | `errMsg`, `returnAuthMsg`, `returnReasonCode` | ✅ |
 | HTTP 상태 | 키 없음 401, 미등록 키 403, 없는 서비스 400 | ✅ |
 
@@ -53,21 +54,127 @@
 | 목록 엔드포인트 | `https://apis.data.go.kr/1051000/recruitment/list` | ✅ 존재 확인 (키 없이 호출하면 `SERVICE_KEY_IS_NULL`; 없는 경로는 `NO_OPENAPI_SERVICE_ERROR`) |
 | 상세 엔드포인트 | `https://apis.data.go.kr/1051000/recruitment/detail` | ✅ 존재 확인 |
 | 형식 파라미터 | `resultType=json` | ✅ (JSON 오류 응답이 돌아옴) |
-| 응답 구조 (목록 위치, totalCount 위치) | | ⏳ `jobalio-list.json` |
-| 공고 일련번호 필드명 | | ⏳ `npm run probe -- jobalio-detail` 출력 |
-| 응답 필드 → `JobPosting` 매핑 | | ⏳ |
-| 필터 요청변수와 코드표 | 지역·학력·고용형태·채용구분·NCS·기관분류·진행중 여부 | ⏳ data.go.kr 활용가이드(첨부 문서)의 코드표 |
-| 복수값 구분자 | | ⏳ |
+| 응답 구조 | `{ resultCode: 200, resultMsg: "성공했습니다.", totalCount, result: [...] }`. 성공 코드는 **숫자 200** (data.go.kr 일반 서비스의 `"00"`과 다름) | ✅ |
+| 상세 응답 구조 | `{ resultCode, resultMsg, result: {…목록 필드 + files[], steps[]} }` (`result`가 객체) | ✅ |
+| 공고 일련번호 필드명 | `recrutPblntSn` (숫자). 상세 요청 시 파라미터명은 `sn` | ✅ |
+| 페이징 | `numOfRows`(100까지 확인), `pageNo` 동작 | ✅ |
+| 복수값 구분자 | 요청·응답 모두 **쉼표(`,`)**. 요청의 복수값은 **OR** 조건 | ✅ |
+| 날짜 형식 | 문자열 `YYYYMMDD` (`pbancBgngYmd`, `pbancEndYmd`) | ✅ |
 
-## 3. 한국산업인력공단 — 국가자격 시험일정 조회 서비스
+### 응답 필드 → `JobPosting` 매핑 ✅
 
-| 항목 | 결과 | 상태 |
-|------|------|------|
-| 엔드포인트 | `https://apis.data.go.kr/B490007/qualExamSchd/getQualExamSchdList` | ✅ 존재 확인 |
-| 형식 파라미터 | `dataFormat=json` | ✅ (JSON 오류 응답이 돌아옴) |
-| 요청변수 | `implYy`(필수), `qualgbCd`, `jmCd`, `numOfRows`, `pageNo` | ⏳ |
-| 응답 필드 (docRegStartDt 등) | | ⏳ `qnet-schedule.json` |
-| 날짜 형식 | | ⏳ |
+| 응답 필드 | 의미 | `JobPosting` |
+|-----------|------|--------------|
+| `recrutPblntSn` | 공고 일련번호 | `id` (문자열로 변환) |
+| `recrutPbancTtl` | 공고 제목 | `title` |
+| `instNm` | 기관명 | `institution` |
+| `hireTypeLst` / `hireTypeNmLst` | 고용형태 코드/이름 (쉼표 구분) | `hireType` (이름 배열) |
+| `recrutSe` / `recrutSeNm` | 채용구분 코드/이름 | `recruitType` |
+| `workRgnLst` / `workRgnNmLst` | 근무지역 | `regions` |
+| `acbgCondLst` / `acbgCondNmLst` | 학력조건 | `education` |
+| `ncsCdLst` / `ncsCdNmLst` | NCS 분류 | `ncs` |
+| `recrutNope` | 채용인원 (숫자) | `headcount` |
+| `pbancBgngYmd` | 공고 시작일 | `postedAt` |
+| `pbancEndYmd` | 공고 마감일 | `deadline` |
+| `srcUrl` | 원문 URL (기관 채용 페이지) | `url` |
+| `ongoingYn` | 진행 중 여부 `"Y"`/`"N"` | `ongoing` |
+| `decimalDay` | 마감까지 남은 일수 (음수 = 지남). 서버 기준 값 | 참고용. D-day는 `todayKST()`로 직접 계산 |
+| `replmprYn` | `Y/N` 플래그 (의미 미확인. 활용가이드 확인 필요) | 사용 안 함 |
+| `aplyQlfcCn`, `prefCn`, `disqlfcRsn`, `scrnprcdrMthdExpln` | 지원자격, 우대, 결격사유, 전형절차 (긴 텍스트, `\r\n` 포함) | 상세 펼치기용 (선택) |
+| `files[]`, `steps[]` | 첨부파일, 전형단계 | 사용 안 함 |
+
+- 원문 링크가 없으면 잡알리오 상세 URL을 쓴다. 잡알리오 웹 상세 URL 형식은 아직 확인하지 않았다. 링크가 없는 경우 버튼을 숨긴다.
+
+### 필터 요청변수 ✅ (2026-12-08 실호출로 동작 확인, `ongoingYn=Y` 기준 건수)
+
+| 요청변수 | 의미 | 예시 → 결과 |
+|----------|------|-------------|
+| `ongoingYn` | 진행 중 `Y`/`N` | 없음 116,392건 → `Y` 578건 |
+| `hireTypeLst` | 고용형태 (복수 OR) | `R1010` 134건, `R1010,R1040` 483건 |
+| `workRgnLst` | 근무지역 (복수 OR) | `R3010` 121건, `R3010,R3017` 175건 |
+| `recrutSe` | 채용구분 | `R2010` 174건 |
+| `acbgCondLst` | 학력 | `R7010` 457건 |
+| `ncsCdLst` | NCS | `R600002` 89건 |
+| `recrutPbancTtl` | **제목 키워드 검색 (서버에서 부분일치)** | `청소` 20건 → 키워드는 서버 후처리 불필요 |
+| `pbancBgngYmd` | 공고 시작일 (이 날짜 이후) | `20261207` 48건 |
+| `pbancEndYmd` | 마감일 (이 날짜 이전) | `20261215` 269건 |
+| `replmprYn` | 재공고 여부 | `N` 490건 |
+| `instClsf` | 기관분류 | `A` 0건. **코드값 미확인**, 활용가이드 코드표 필요. 확인 전에는 UI에 노출하지 않음 |
+
+### 코드표 ✅ (실제 응답에서 관측된 값. 활용가이드에 더 있을 수 있음)
+
+- **고용형태** `hireTypeLst`: R1010 정규직, R1030 무기계약직, R1040 비정규직, R1060 청년인턴(체험형), R1070 청년인턴(채용형). *R1020, R1050은 관측되지 않음.*
+- **근무지역** `workRgnLst`: R3010 서울, R3011 인천, R3012 대전, R3013 대구, R3014 부산, R3015 광주, R3016 울산, R3017 경기, R3018 강원, R3019 충남, R3020 충북, R3021 경북, R3022 경남, R3024 전북, R3025 제주, R3026 세종, R3027 전남광주, R3030 해외. *R3023(전남으로 추정)은 관측되지 않음.*
+- **채용구분** `recrutSe`: R2010 신입, R2020 경력, R2030 신입+경력
+- **학력** `acbgCondLst`: R7010 학력무관, R7020 중졸이하, R7030 고졸, R7040 대졸(2~3년), R7050 대졸(4년), R7060 석사, R7070 박사
+- **NCS** `ncsCdLst`: R600001 사업관리, R600002 경영.회계.사무, R600003 금융.보험, R600004 교육.자연.사회과학, R600005 법률.경찰.소방.교도.국방, R600006 보건.의료, R600007 사회복지.종교, R600008 문화.예술.디자인.방송, R600009 운전.운송, R600010 영업판매, R600011 경비.청소, R600012 이용.숙박.여행.오락.스포츠, R600013 음식서비스, R600014 건설, R600015 기계, R600016 재료, R600017 화학, R600018 섬유.의복, R600019 전기.전자, R600020 정보통신, R600023 환경.에너지.안전, R600024 농림어업, R600025 연구. *R600021, R600022는 관측되지 않음 (NCS 대분류상 인쇄.목재.가구.공예, 식품가공으로 추정).*
+
+픽스처: `jobalio-list.json`, `jobalio-list-filtered.json`, `jobalio-detail.json`
+
+## 3. 한국산업인력공단 — 국가기술자격 시험일정 ✅
+
+### ⚠️ 서비스 변경: data.go.kr 게이트웨이 → Q-net 자체 OpenAPI
+
+- ROADMAP 초안의 `apis.data.go.kr/B490007/qualExamSchd/getQualExamSchdList`는 존재하지만, **보유한 키로는 `SERVICE_KEY_IS_NOT_REGISTERED_ERROR`(30)**가 난다. 같은 키로 잡알리오는 정상 동작하므로 키 값이나 인코딩 문제는 아니다. 이 서비스에 대한 활용 승인이 없는 것이다.
+- **같은 키로 정상 동작하는 서비스**: `http://openapi.q-net.or.kr/api/service/rest/InquiryTestInformationNTQSVC` (국가기술자격 시험일정). **이 서비스를 사용한다.**
+
+| 항목 | 결과 |
+|------|------|
+| Base URL | `http://openapi.q-net.or.kr/api/service/rest/InquiryTestInformationNTQSVC` |
+| 프로토콜 | **http 전용** (https:443은 연결 타임아웃). 서버에서만 호출하므로 브라우저 혼합 콘텐츠 문제는 없음 |
+| 인증 | `serviceKey` (같은 data.go.kr Decoding 키) |
+| JSON | `_type=json` (`dataFormat=json`은 무시되고 XML 반환) |
+| 연도/페이징 | **없음.** `implYy`, `numOfRows`, `pageNo`는 무시되고 **올해 일정 전체**를 반환한다. 내년 일정은 내년에 공개된다 |
+| 응답 구조 | `{ response: { header: { resultCode: "00", resultMsg: "NORMAL SERVICE." }, body: { items: { item: [...] } } } }`. 항목이 1개면 `item`이 배열이 아닌 객체일 수 있으므로 정규화 필요 (Q-net/공공 API의 일반적 동작, 미관측) |
+| 날짜 형식 | **숫자** `20260130` (JSON에서 number). 미정 날짜는 문자열 **`"XXXXXXXX"`** → null 처리 |
+
+### 오퍼레이션 ✅
+
+| 오퍼레이션 | 등급 | 건수(2026) |
+|-----------|------|-----------|
+| `getPEList` | 기술사 | 9 |
+| `getMCList` | 기능장 | 4 |
+| `getEList` | 기사·산업기사 | 7 |
+| `getCList` | 기능사 | 34 |
+| `getJMList?jmCd=` | **종목별** (예: `1320` 정보처리기사) | 3 |
+
+### 등급별 오퍼레이션(`getPE/MC/E/CList`) 응답 필드
+
+| 필드 | 의미 | ExamDateKind |
+|------|------|--------------|
+| `description` | 회차명. 예) `기사,산업기사(2026년도 제1회)`, `2026년 정기 기능사 1회` | `name` |
+| `docregstartdt` ~ `docregenddt` | 필기 원서접수 | `writtenRegistration` |
+| `docexamdt` | 필기 시험일 (하루) | `writtenExam` |
+| `docpassdt` | 필기 합격발표 | `writtenResult` |
+| `docsubmitstartdt` ~ `docsubmitentdt` | 응시자격 서류제출 (**`ent` 오타 그대로**). 기능사(`getCList`)에는 없음 | 사용 안 함 (선택) |
+| `pracregstartdt` ~ `pracregenddt` | 실기 원서접수 | `practicalRegistration` |
+| `pracexamstartdt` ~ `pracexamenddt` | 실기 시험기간 | `practicalExam` |
+| `pracpassdt` | 최종 합격발표 | `finalResult` |
+
+### 종목별 오퍼레이션(`getJMList`) 응답 필드 (등급별과 다름)
+
+`implplannm`(시행계획명, 예: `2026년 정기 기사 1회`), `jmfldnm`(종목명), `obligfldcd/nm`(직무분야), `mdobligfldcd/nm`(중직무분야), `docexamstartdt`~`docexamenddt`(필기 시험**기간**, CBT), `docsubmitstartdt`~`docsubmitenddt`(**정상 철자**), `pracpassstartdt`~`pracpassenddt`(발표**기간**), 나머지 `docreg*`/`pracreg*`/`pracexam*`/`docpassdt`는 동일.
+
+### ⚠️ 같은 회차가 여러 행으로 온다 ✅
+
+등급별 오퍼레이션에서 같은 `description`이 2~3행 반복된다. 시험일과 발표일은 같고 **접수기간만 다르다**:
+
+```
+기사,산업기사(2026년도 제1회)  필기접수 0112~0115  실기접수 0323~0326   ← 정기 접수 (기간이 가장 이르고 긺)
+기사,산업기사(2026년도 제1회)  필기접수 0124~0125  실기접수 0412~0413   ← 빈자리 추가접수 (2일)
+```
+
+→ **Phase 3 처리 규칙**: `description` 기준으로 묶어 회차 1개로 만든다. 접수 시작일이 가장 이른 행의 접수기간을 정기 접수(`writtenRegistration`/`practicalRegistration`)로 쓰고, 나머지 행에서 다른 접수기간은 **추가 접수**(`writtenAdditionalRegistration`/`practicalAdditionalRegistration`)로 넣는다. 여러 개면 배열로 둔다. 시험·발표일은 첫 행 기준.
+
+### 종목코드 `jmCd`
+
+- `1320` = 정보처리기사 ✅. 그 외 코드는 Q-net 종목 목록에서 확인해야 한다. 별도 종목 목록 API는 연동하지 않고, 관심 종목 몇 개만 `config/qnet.ts`에 상수로 둔다.
+
+### 국가전문자격 / 과정평가형
+
+- 이 서비스는 **국가기술자격만** 제공한다. 국가전문자격(공인중개사 등)은 다른 서비스가 필요하며 범위 밖이다.
+
+픽스처: `qnet-pe.json`, `qnet-mc.json`, `qnet-e.json`, `qnet-c.json`, `qnet-jm.json`
 
 ## 4. YBM TOEIC 시험일정 (크롤링)
 

@@ -21,17 +21,17 @@
 
 ### 0.2 현재 상태 (전제 조건)
 
-- [x] 공공데이터포털(data.go.kr) API 활용신청 **완료** (잡알리오·산업인력공단 시험일정). 인증키 보유.
-- [x] GitHub 원격 리포지토리 **생성 완료**. 단, 로컬 폴더 `future_work`는 **아직 git 저장소가 아님**. Phase 0에서 연결.
-- [ ] 로컬 폴더에는 이 `ROADMAP.md`만 있음.
+- [x] 공공데이터포털(data.go.kr) API 활용신청 **완료** (잡알리오·산업인력공단 시험일정). 인증키 보유. `.env.local`에 입력 완료.
+- [x] GitHub 원격 리포지토리 **생성 완료** (`Aringco/future_work`, SHA-256 형식). Phase 0에서 연결 완료.
+- [x] Phase 0 완료: 세 데이터 소스의 실제 스펙을 확정해 [`docs/api-notes.md`](docs/api-notes.md)에 기록했다. **이 문서와 api-notes가 다르면 api-notes가 우선한다.**
 
 ### 0.3 사용자 결정이 필요한 항목 (구현을 막지 않음. 기본값으로 진행)
 
 | 항목 | 기본값 (사용자가 바꾸지 않으면 이대로) | 수정 위치 |
 |------|------------------------------------|-----------|
 | 채용공고 필터 조건 | 진행 중 공고만, 키워드 없음, 전체 지역 | `src/config/job-filters.ts`의 `USER_DEFAULT_FILTERS` |
-| 관심 자격 구분 | `T`(국가기술자격) | `src/config/qnet.ts` |
-| 원격 리포 URL | `<REPO_URL>` 자리표시자 | Phase 0 명령어 |
+| 관심 자격 등급/종목 | 기사·산업기사(`getEList`), 관심 종목 `1320` 정보처리기사 | `src/config/qnet.ts` |
+| 원격 리포 URL | `https://github.com/Aringco/future_work.git` ✅ | — |
 | 배포 대상 | Vercel (서울 리전 `icn1`) | Phase 10 |
 
 > ⚠️ **필터 조건은 사용자가 아직 확정하지 않았다.** 구현자는 묻느라 멈추지 말고, 설정 파일 + UI 필터 컨트롤로 구현한 뒤 `USER_DEFAULT_FILTERS`에 `// TODO(사용자): 원하는 조건으로 수정` 주석을 남긴다.
@@ -179,9 +179,10 @@ export function buildDataGoKrUrl(base: string, params: Record<string, string | n
 | 서비스명 | 공공기관 채용정보 조회서비스 (data.go.kr) | 확인 |
 | 목록 엔드포인트 | `https://apis.data.go.kr/1051000/recruitment/list` | ✅ 존재 확인 (Phase 0) |
 | 상세 엔드포인트 | `https://apis.data.go.kr/1051000/recruitment/detail` (`sn`) | ✅ 존재 확인, 일련번호 필드명은 🔎 |
-| 확인된 요청변수 | `sn`(공고 일련번호), `workRgnLst`(근무지역), `acbgCondLst`(학력), `hireTypeLst`(고용형태), `instClsf`(기관분류) 외 다수 | 일부 확인 ([출처](https://wikidocs.net/475747)) |
-| 추정 요청변수 | `numOfRows`, `pageNo`, `resultType=json`, `recrutSe`(신입/경력), `ncsCdLst`(NCS), `recrutPbancTtl`(제목 검색), `pbancBgngYmd`/`pbancEndYmd`(공고기간), `ongoingYn`(진행중) | 🔎 검증 필요 |
-| 코드표 | 지역·학력·고용형태·NCS 코드 | 🔎 활용가이드(첨부 문서)의 코드표에서 `config/job-filters.ts`로 옮김 |
+| 응답 | `{ resultCode: 200, totalCount, result: [...] }`, 일련번호 필드 `recrutPblntSn` | ✅ |
+| 요청변수 | `numOfRows`, `pageNo`, `resultType=json`, `ongoingYn`, `hireTypeLst`, `workRgnLst`, `recrutSe`, `acbgCondLst`, `ncsCdLst`, `recrutPbancTtl`(**제목 키워드, 서버 검색**), `pbancBgngYmd`/`pbancEndYmd` 모두 동작 확인. 복수값은 쉼표 구분 OR | ✅ |
+| 코드표 | 고용형태·지역·채용구분·학력·NCS 코드 확정 (api-notes 2절) | ✅ |
+| `instClsf`(기관분류) | 코드값 미확인 → **UI에 노출하지 않음** | 보류 |
 
 **내부 타입** (`src/types/job.ts`):
 
@@ -208,33 +209,38 @@ export interface JobFilters {
 }
 ```
 
-### 4.3 한국산업인력공단 — 국가자격 시험일정 조회 서비스
+### 4.3 한국산업인력공단 — 국가기술자격 시험일정 (Q-net OpenAPI) ✅ Phase 0 확정
 
-| 항목 | 값 | 상태 |
-|------|-----|------|
-| 서비스명 | 한국산업인력공단_국가자격 시험일정 조회 서비스 | 확인 |
-| 엔드포인트 | `https://apis.data.go.kr/B490007/qualExamSchd/getQualExamSchdList` | ✅ 존재 확인 (Phase 0) |
-| 요청변수 | `implYy`(시행년도, **필수**), `qualgbCd`(자격구분, 선택), `jmCd`(종목코드, 선택), `numOfRows`, `pageNo`, `dataFormat=json` | `implYy`·`qualgbCd`·`jmCd`는 2차 자료로 확인 ([wikidocs 카탈로그](https://wikidocs.net/475724)). 나머지 🔎. 공식 서비스 페이지 후보: [data.go.kr 15074408](https://www.data.go.kr/data/15074408/openapi.do) 🔎 (시험일정 서비스가 맞는지 미확인) |
-| `qualgbCd` 값 | `T` 국가기술자격, `C` 과정평가형, `W` 일학습병행, `S` 국가전문자격 | 확인 (같은 기관의 국가자격 시행계획 API 기준. 이 서비스에서도 동일한지 🔎) |
-| 응답 필드 (예상) | `implYy`, `implSeq`(회차), `qualgbCd`, `qualgbNm`, `description`(회차 설명), `docRegStartDt`/`docRegEndDt`(필기 접수), `docExamStartDt`/`docExamEndDt`(필기 시험), `docPassDt`(필기 발표), `pracRegStartDt`/`pracRegEndDt`(실기 접수), `pracExamStartDt`/`pracExamEndDt`(실기 시험), `pracPassDt`(최종 발표) | 🔎 검증 필요 |
-| 종목코드 | 특정 종목(예: 정보처리기사) 필터에 `jmCd` 필요. 별도 "국가자격 종목 목록" 서비스가 있을 수 있음 | 🔎 확인 후, 필요하면 **주요 종목 코드만 `config/qnet.ts`에 상수로** 두고 별도 API 연동은 하지 않음 |
+> ⚠️ 초안의 `apis.data.go.kr/B490007/qualExamSchd`는 **보유 키로 승인되지 않은 서비스**다 (`SERVICE_KEY_IS_NOT_REGISTERED_ERROR`). 같은 키로 동작하는 **Q-net 자체 OpenAPI**를 쓴다. 상세 근거는 api-notes 3절.
+
+| 항목 | 값 |
+|------|-----|
+| Base URL | `http://openapi.q-net.or.kr/api/service/rest/InquiryTestInformationNTQSVC` (**http 전용**, https는 타임아웃) |
+| 인증 / 형식 | `serviceKey`(같은 Decoding 키), `_type=json` |
+| 오퍼레이션 | `getPEList` 기술사 · `getMCList` 기능장 · `getEList` 기사·산업기사 · `getCList` 기능사 · `getJMList?jmCd=` 종목별 |
+| 연도/페이징 | **없음**: 올해 일정 전체를 반환. **연도 선택 UI는 만들지 않는다** |
+| 응답 | `response.body.items.item` (배열. 1건이면 객체일 수 있으므로 배열로 정규화) |
+| 날짜 | **숫자** `20260130`, 미정은 `"XXXXXXXX"` → 해당 kind 생략 |
+| 필드 | 등급별: `description`, `docregstartdt/docregenddt`, `docexamdt`, `docpassdt`, `pracregstartdt/pracregenddt`, `pracexamstartdt/pracexamenddt`, `pracpassdt`. 종목별(`getJMList`)은 `implplannm`, `jmfldnm`, `docexamstartdt/docexamenddt`(기간), `pracpassstartdt/pracpassenddt`(기간) 등 **이름이 다르다** |
+| **중복 행** | 같은 회차가 2~3행으로 온다. 시험·발표일은 같고 **접수기간만 다름** (정기 + 빈자리 추가접수) → 회차 단위로 묶는다 |
+| 범위 | 국가기술자격만 제공. 국가전문자격은 범위 밖 |
 
 **내부 타입** (`src/types/exam.ts`):
 
 ```ts
 export type ExamDateKind =
-  | "writtenRegistration" | "writtenExam" | "writtenResult"
-  | "practicalRegistration" | "practicalExam" | "finalResult"   // Q-net
-  | "registration" | "additionalRegistration" | "exam" | "scoreRelease"; // TOEIC
+  | "writtenRegistration" | "writtenAdditionalRegistration" | "writtenExam" | "writtenResult"
+  | "practicalRegistration" | "practicalAdditionalRegistration" | "practicalExam" | "finalResult" // Q-net
+  | "registration" | "additionalRegistration" | "exam" | "scoreRelease";                          // TOEIC
 
-export interface DateRange { start: string; end: string } // YYYY-MM-DD, end 포함(inclusive)
+export interface DateRange { start: string; end: string } // YYYY-MM-DD, end 포함(inclusive). 하루짜리는 start===end
 
 export interface ExamSchedule {
-  key: string;                 // 고유키. 예) "qnet:2026-1-T" / "toeic:2026-03-08"
+  key: string;                 // 고유키. 예) "qnet:E:기사,산업기사(2026년도 제1회)" / "qnet:jm1320:2026년 정기 기사 1회" / "toeic:2026-12-13"
   source: "qnet" | "toeic";
-  name: string;                // 예) "2026년 정기 기사 제1회" / "제5xx회 TOEIC"
-  category?: string;           // qualgbNm 등
-  dates: Partial<Record<ExamDateKind, DateRange>>;
+  name: string;                // 예) "기사,산업기사(2026년도 제1회)" / "정보처리기사 · 2026년 정기 기사 1회" / "제585회 TOEIC"
+  category?: string;           // 등급명(기술사/기능장/기사·산업기사/기능사) 또는 종목명
+  dates: Partial<Record<ExamDateKind, DateRange[]>>; // kind마다 기간 배열 (추가접수가 여러 번일 수 있음). 대부분 길이 1
 }
 ```
 
@@ -279,7 +285,7 @@ export interface UserData {
   events: UserEvent[];
   plans: Record<string, MonthlyPlan>;   // 키: "YYYY-MM"
   seenJobIds: string[];                 // 채용공고 NEW 배지용 (최대 2000개 유지)
-  savedQnetFilters?: { qualgbCd?: string; jmCd?: string };
+  savedQnetFilters?: { grade?: "PE" | "MC" | "E" | "C" | "JM"; jmCd?: string };
 }
 ```
 
@@ -368,18 +374,17 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 - `.env.local`을 `dotenv`로 읽어 아래를 호출하고, 원본 응답을 `tests/fixtures/`에 저장한다. **저장 전에 응답/URL에서 serviceKey 문자열을 제거한다.**
   1. 잡알리오 목록: `numOfRows=10&pageNo=1` + JSON 형식 파라미터 → `jobalio-list.json`
   2. 잡알리오 목록 + 필터 파라미터 1~2개 → 필터 동작 확인
-  3. Q-net 시험일정: `implYy=<올해>&qualgbCd=T` → `qnet-schedule.json`
-  4. 잘못된 키로 1회 호출 → `datagokr-error.xml` (오류 포맷 확보)
-  5. TOEIC: `robots.txt` 확인 결과를 콘솔에 출력, 시험일정 페이지 원본 → `toeic-schedule.html` (또는 XHR 응답 → `.json`)
-- 수동 확인: data.go.kr 마이페이지에서 각 서비스의 **End Point, 활용가이드(코드표)**를 내려받아 확인한다.
-- 확정 결과를 `docs/api-notes.md`에 기록한다: 엔드포인트, 형식 파라미터 이름, 요청변수 목록과 코드표, 응답 필드 매핑, 페이징 방식(totalCount 위치), TOEIC 수집 방식(①/②/③)과 robots 판단 근거.
+  3. Q-net 시험일정: 등급별 4개 + 종목별 1개 오퍼레이션 → `qnet-pe/mc/e/c/jm.json`
+  4. 잘못된 키로 1회 호출 → `datagokr-error.xml`, `datagokr-error.json` (오류 포맷 확보)
+  5. TOEIC: `robots.txt` 확인 결과를 콘솔에 출력, 시험일정 페이지 원본 → `toeic-schedule.html`
+- 확정 결과를 `docs/api-notes.md`에 기록한다: 엔드포인트, 형식 파라미터 이름, 요청변수 목록과 코드표, 응답 필드 매핑, 페이징 방식, TOEIC 수집 방식과 robots 판단 근거.
 
-**완료 기준**
-- [ ] `git remote -v`에 origin이 보인다
-- [ ] `git status`에 `.env.local`이 안 보이고 `.env.example`은 보인다
-- [ ] `npm run dev`로 기본 페이지가 뜬다
-- [ ] 픽스처 4~5개가 저장되었고 `git grep -n -i "servicekey=" -- tests docs`의 결과가 없다
-- [ ] `docs/api-notes.md`에서 이 문서의 모든 `🔎` 항목이 확정되었다
+**완료 기준** ✅ 2026-12-08 완료
+- [x] `git remote -v`에 origin이 보인다
+- [x] `git status`에 `.env.local`이 안 보이고 `.env.example`은 보인다
+- [x] `npm run build`가 성공한다
+- [x] 픽스처가 저장되었고 키 문자열이 없다 (`<REDACTED>`로 치환됨)
+- [x] `docs/api-notes.md`에 세 소스의 스펙이 확정되었다. 남은 미확정: 잡알리오 `instClsf` 코드값(UI 미노출로 처리), TOEIC 이용약관(사용자 확인)
 
 **커밋 / push**: `chore: scaffold Next.js project, env template, API probe fixtures` → `git push -u origin main`
 
@@ -395,7 +400,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
    - `addDays(ymd, n)`, `diffDays(a, b)`, `dDay(ymd)`: `"D-3"`/`"D-day"`/`"마감"`
    - `isWithin(ymd, range)`, `monthKey(ymd)`: `"YYYY-MM"`
 3. `src/lib/http.ts`: `fetchWithTimeout(url, { timeoutMs=8000, retries=1, next })`. 5xx/네트워크 오류일 때만 재시도.
-4. `src/lib/datagokr.ts`: `buildDataGoKrUrl` (4.1절), `parseDataGoKrResponse(text)`: XML 오류 감지 → `DataGoKrError(code, message)`. JSON `resultCode`/헤더 검사 (Phase 0에서 확정한 구조로).
+4. `src/lib/datagokr.ts`: `buildDataGoKrUrl` (4.1절), `detectDataGoKrError(text)`: 본문에 `OpenAPI_ServiceResponse`가 있으면(JSON/XML 모두) `DataGoKrError(reasonCode, errMsg, authMsg)`를 던진다. **성공 응답 구조는 소스마다 달라**(잡알리오 `resultCode: 200`, Q-net `response.header.resultCode: "00"`) 각 소스 모듈에서 검사한다. 테스트는 `datagokr-error.json/.xml`, `datagokr-no-service.xml` 픽스처로 한다.
 5. API 공통 응답 형식:
    ```ts
    type ApiOk<T> = { ok: true; data: T; fetchedAt: string; stale?: boolean; source?: "live" | "fallback" };
@@ -419,14 +424,13 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 
 **백엔드**
 1. `src/config/job-filters.ts`
-   - Phase 0에서 확정한 **코드표**(지역·고용형태·학력·채용구분·NCS·기관분류)를 `{ code, label }[]`로 정의
+   - api-notes 2절의 **코드표**(고용형태·지역·채용구분·학력·NCS)를 `{ code, label }[]`로 정의. 기관분류(`instClsf`)는 코드 미확인이므로 제외
    - `USER_DEFAULT_FILTERS: JobFilters` + `// TODO(사용자): 원하는 조건으로 수정` 주석
 2. `src/lib/sources/jobalio.ts`
    - `fetchJobs(filters: JobFilters): Promise<{ items: JobPosting[]; total: number }>`
-   - 내부 필터 → API 요청변수 매핑 (복수값 구분자는 명세서대로, 🔎 보통 `,`)
-   - 응답을 zod로 검증한 뒤 `JobPosting`으로 변환 (코드는 라벨로, 날짜는 `parseYmd`로)
-   - API가 지원하지 않는 필터(예: 키워드)는 **서버에서 후처리 필터링**하고 그 사실을 `docs/api-notes.md`에 기록
-   - 정렬: 마감 임박순(기본), 최신 공고순
+   - 내부 필터 → API 요청변수 매핑: `keyword→recrutPbancTtl`, `regions→workRgnLst`, `hireTypes→hireTypeLst`, `recruitType→recrutSe`, `education→acbgCondLst`, `ncs→ncsCdLst`, `ongoingOnly→ongoingYn=Y`. 복수값은 **쉼표로 join** (OR 조건). **모든 필터가 서버에서 동작하므로 후처리 필터링은 하지 않는다**
+   - 응답(`resultCode === 200`)을 zod로 검증한 뒤 `JobPosting`으로 변환. 라벨은 응답의 `*NmLst` 필드를 쉼표로 split해서 쓴다 (코드표 조회 불필요). 날짜는 `parseYmd`로, 필드 매핑은 api-notes 2절 표를 따른다
+   - 정렬: API가 정렬 파라미터를 지원하지 않으므로 **현재 페이지 안에서만** 마감 임박순(기본)/최신 공고순으로 정렬한다. 화면에 "페이지 내 정렬"이라고 표시한다
 3. `src/app/api/jobs/route.ts` (GET)
    - 쿼리스트링 → `JobFilters` (zod로 검증, `pageSize` 최대 50)
    - 외부 fetch에 `next: { revalidate: 3600 }` (**1시간 캐시**) → "자동 업데이트"
@@ -441,7 +445,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 - 섹션 헤더에 "마지막 갱신: HH:mm"과 수동 새로고침 버튼
 - (선택) 공고 마감일을 달력에 "담기": `source: "job"`, `category: "job"`
 
-**테스트** (`tests/jobalio.test.ts`): 픽스처 → 변환 결과 스냅샷, 코드→라벨, 날짜 파싱, 후처리 키워드 필터, XML 오류 → `DataGoKrError`.
+**테스트** (`tests/jobalio.test.ts`): `jobalio-list.json` 픽스처 → 변환 결과 스냅샷, 쉼표 구분 코드/라벨 split, 날짜 파싱, 필터 → 쿼리스트링 매핑, JSON/XML 오류 → `DataGoKrError`.
 
 **완료 기준**
 - [ ] 실제 키로 목록이 표시되고 필터를 바꾸면 결과가 달라진다
@@ -455,34 +459,43 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 ### Phase 3 — ② 국가자격 시험 일정 섹션
 
 **백엔드**
-1. `src/config/qnet.ts`: `QUALGB = [{code:"T",label:"국가기술자격"},{code:"C",…},{code:"W",…},{code:"S",…}]`, 기본값 `T`. (필요 시) 주요 종목 `jmCd` 상수.
-2. `src/lib/sources/qnet.ts`: `fetchQnetSchedules({ year, qualgbCd?, jmCd? }): Promise<ExamSchedule[]>`
-   - 응답 필드 → `ExamSchedule.dates` 매핑:
+1. `src/config/qnet.ts`
+   - `QNET_BASE = "http://openapi.q-net.or.kr/api/service/rest/InquiryTestInformationNTQSVC"`
+   - `GRADES = [{id:"PE",op:"getPEList",label:"기술사"},{id:"MC",op:"getMCList",label:"기능장"},{id:"E",op:"getEList",label:"기사·산업기사"},{id:"C",op:"getCList",label:"기능사"}]`, 기본값 `E`
+   - `FAVORITE_JM = [{jmCd:"1320",label:"정보처리기사"}]` + `// TODO(사용자): 관심 종목 코드 추가` (코드는 Q-net 종목 검색에서 확인)
+2. `src/lib/sources/qnet.ts`
+   - `fetchQnetSchedules({ grade } | { jmCd }): Promise<ExamSchedule[]>`: `_type=json`으로 호출, `response.header.resultCode === "00"` 확인, `item`이 객체면 배열로 감싼다
+   - `toYmd(v: number | string)`: `20260130` → `"2026-01-30"`, `"XXXXXXXX"`/빈 값 → `null`
+   - **등급별 필드 → `ExamDateKind`**:
      | 응답 필드 | ExamDateKind |
      |-----------|--------------|
-     | docRegStartDt ~ docRegEndDt | writtenRegistration |
-     | docExamStartDt ~ docExamEndDt | writtenExam |
-     | docPassDt | writtenResult |
-     | pracRegStartDt ~ pracRegEndDt | practicalRegistration |
-     | pracExamStartDt ~ pracExamEndDt | practicalExam |
-     | pracPassDt | finalResult |
-   - 빈 값이나 파싱 실패한 날짜는 해당 kind를 생략 (예외로 던지지 않음)
-   - `key = "qnet:{implYy}-{implSeq}-{qualgbCd}[-{jmCd}]"`
-   - 페이징이 있으면 전 페이지를 순회해 합친다 (`totalCount` 기준, 최대 10페이지 안전장치)
-3. `src/app/api/qnet/schedules/route.ts`: `?year=2026&qualgbCd=T&jmCd=`. 캐시 **24시간** (`revalidate: 86400`).
+     | docregstartdt ~ docregenddt | writtenRegistration |
+     | docexamdt (하루) | writtenExam |
+     | docpassdt | writtenResult |
+     | pracregstartdt ~ pracregenddt | practicalRegistration |
+     | pracexamstartdt ~ pracexamenddt | practicalExam |
+     | pracpassdt | finalResult |
+   - **종목별(`getJMList`) 필드**: `docexamstartdt~docexamenddt` → writtenExam(기간), `pracpassstartdt~pracpassenddt` → finalResult(기간), 이름은 `"{jmfldnm} · {implplannm}"`. 나머지는 위와 같다
+   - **회차 그룹핑** (`groupRounds`): `description`(종목별은 `implplannm`)이 같은 행을 묶는다
+     - 필기 접수 시작일이 가장 이른 행 → `writtenRegistration`/`practicalRegistration` (정기)
+     - 다른 행의 접수기간 중 정기와 **다른 것** → `writtenAdditionalRegistration`/`practicalAdditionalRegistration` 배열에 추가 (중복 제거)
+     - 시험·발표일은 첫 행 기준
+   - 날짜가 null이면 해당 kind를 생략한다 (예외로 던지지 않음). 예: 기능사 "필기면제검정"은 필기 일정이 없다
+   - `key = "qnet:{grade}:{description}"` 또는 `"qnet:jm{jmCd}:{implplannm}"`
+3. `src/app/api/qnet/schedules/route.ts`: `?grade=E` 또는 `?jmCd=1320` (둘 중 하나, zod 검증). 캐시 **24시간** (`revalidate: 86400`). Q-net이 http 전용이므로 `fetch("http://…")`를 쓴다 (서버 측이라 문제없음)
 
 **프론트엔드** (`QnetSection.tsx`)
-- 연도 선택 (올해 / 내년), 자격구분 선택, (선택) 종목 선택
-- 표: 회차명 | 필기 접수 | 필기 시험 | 필기 발표 | 실기 접수 | 실기 시험 | 최종 발표
-- **현재 진행 중인 기간**(오늘이 접수기간 안)은 "접수 중" 배지, 지난 회차는 흐리게
-- 각 행에 **[담기]** 버튼 → 모달에서 담을 항목 체크 (기본: 필기 접수, 필기 시험, 실기 접수, 실기 시험, 발표일 전부 체크) → Phase 5의 `addExamToCalendar()` 호출
+- 탭/셀렉트: 기술사 / 기능장 / 기사·산업기사 / 기능사 / **관심 종목**(`FAVORITE_JM`). 연도 선택은 없다 (API가 올해만 제공한다는 안내 문구 표시)
+- 표: 회차명 | 필기 접수 | 필기 시험 | 필기 발표 | 실기 접수 | 실기 시험 | 최종 발표. 추가접수가 있으면 접수 칸 아래에 작게 "추가 MM.DD~MM.DD"
+- **현재 진행 중인 기간**(오늘이 접수기간 안)은 "접수 중" 배지, 모든 일정이 지난 회차는 흐리게 (기본 숨김 토글)
+- 각 행에 **[담기]** 버튼 → 모달에서 담을 항목 체크 (기본: 필기 접수, 필기 시험, 실기 접수, 실기 시험, 최종 발표 체크, 추가접수는 체크 해제) → Phase 5의 `addExamToCalendar()` 호출
 - 이미 담긴 항목은 버튼이 "담김 ✓"으로 바뀌고 다시 누르면 담기 해제 옵션 제공
 
-**테스트** (`tests/qnet.test.ts`): 필드 매핑, 빈 날짜, key 생성, 다중 페이지 병합.
+**테스트** (`tests/qnet.test.ts`): `qnet-e.json`(중복 회차 → 3개 회차로 그룹핑, 추가접수 추출), `qnet-c.json`(`XXXXXXXX` → 필기 kind 생략), `qnet-jm.json`(기간형 필드), 숫자 날짜 변환, `item` 단일 객체 정규화.
 
 **완료 기준**
-- [ ] 올해 국가기술자격 회차 일정이 표로 보인다
-- [ ] 연도·자격구분을 바꾸면 갱신된다
+- [ ] 기사·산업기사 2026년 회차가 **3행**(제1~3회)으로 보인다 (원본 7행)
+- [ ] 등급/관심 종목을 바꾸면 갱신된다
 - [ ] (Phase 5 이후) 담기를 하면 달력에 표시된다
 
 **커밋**: `feat(qnet): national qualification exam schedules`
@@ -497,7 +510,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
    - Phase 0에서 정한 방식(①cheerio / ②내부 JSON / ③폴백 전용)으로 구현
    - 파싱 함수 `parseToeicSchedule(htmlOrJson): ExamSchedule[]`를 **분리**해서 픽스처로 테스트
    - 셀렉터는 파일 상단 상수로 모으고, 테이블 헤더 텍스트("시험일", "접수", "성적발표")로 열 위치를 찾아 마크업 변경에 덜 취약하게 만든다
-   - 매핑: 시험일 → `exam`, 정기접수 → `registration`, 추가접수 → `additionalRegistration`, 성적발표 → `scoreRelease`
+   - 매핑: 시험일 → `exam`, 정기접수 → `registration`, **특별추가**(사이트 표기) → `additionalRegistration`, 성적발표 → `scoreRelease`. 각 값은 `DateRange[]` (길이 1). 테이블 구조는 api-notes 4절
    - `key = "toeic:{시험일 YYYY-MM-DD}"`
    - **실패 처리**: 네트워크 오류, 파싱 결과 0건, 날짜 파싱 실패율 50% 이상이면 `data/toeic-fallback.json`을 반환하고 `source: "fallback"`, 서버 로그에 경고
 2. `data/toeic-fallback.json`: 공식 사이트를 보고 **다음 6개월 일정을 수동 입력**한 `ExamSchedule[]`. 갱신 방법을 README에 적는다.
@@ -526,7 +539,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 2. `src/lib/storage/local-store.ts`: SSR에서 안전하게 동작 (`typeof window` 검사). 저장은 debounce 300ms. 다른 탭과 `storage` 이벤트로 동기화.
 3. `src/hooks/useUserData.ts`: **하이드레이션 불일치 방지**. 서버 렌더와 첫 클라이언트 렌더에는 빈 상태와 `loaded=false`를 쓰고, `useEffect`에서 로드한다. 제공 API:
    - `addEvent`, `updateEvent`, `removeEvent`
-   - `addExamToCalendar(schedule: ExamSchedule, kinds: ExamDateKind[])`: kind마다 `UserEvent` 1개 생성, `sourceKey = "{schedule.key}:{kind}"`, **같은 sourceKey가 있으면 건너뜀** (중복 방지), 추가/중복 건수 반환 → 토스트 "3개 추가, 1개는 이미 담겨 있음"
+   - `addExamToCalendar(schedule: ExamSchedule, kinds: ExamDateKind[])`: kind의 **기간마다** `UserEvent` 1개 생성 (`dates[kind]`는 배열), `sourceKey = "{schedule.key}:{kind}:{index}"`, **같은 sourceKey가 있으면 건너뜀** (중복 방지), 추가/중복 건수 반환 → 토스트 "3개 추가, 1개는 이미 담겨 있음"
    - `removeExamFromCalendar(scheduleKey)`: 해당 prefix의 이벤트 일괄 삭제
    - `isExamAdded(scheduleKey, kind?)`
    - `setPlan(monthKey, plan)`, `markJobsSeen(ids)`
@@ -675,7 +688,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 |---|----------------|-----------|-----------|
 | R1 | 잡알리오 API로 **특정 조건 필터링**한 채용공고 목록 | Phase 2 | 필터 변경 시 결과 변화, `USER_DEFAULT_FILTERS` 적용 확인 |
 | R2 | 채용공고가 **업데이트**됨 | Phase 2 | 1시간 캐시 갱신, 수동 새로고침, NEW 배지, 마지막 갱신 시각 |
-| R3 | 그 아래 **한국산업인력공단 자격증 스케줄 (API)** | Phase 3 | 연도·자격구분별 회차 표 |
+| R3 | 그 아래 **한국산업인력공단 자격증 스케줄 (API)** | Phase 3 | 등급별·관심 종목별 회차 표 (Q-net OpenAPI) |
 | R4 | 그 아래 **YBM 토익 시험 스케줄 (크롤링)** | Phase 4 | live/fallback 표시, 24시간 캐시 |
 | R5 | 그 아래 **내가 담은 시험 일정 달력** | Phase 5 (담기) + Phase 6 (달력) | ②·③ 담기 → 달력 표시, 중복 방지 |
 | R6 | 그 아래 **달력에 추가할 수 있는 입력** | Phase 7 | 추가·수정 → 달력 즉시 반영 |

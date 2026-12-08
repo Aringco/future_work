@@ -24,6 +24,7 @@ const YEAR = new Date().toLocaleString("en-CA", { timeZone: "Asia/Seoul" }).slic
 const JOBALIO_LIST = "https://apis.data.go.kr/1051000/recruitment/list";
 const JOBALIO_DETAIL = "https://apis.data.go.kr/1051000/recruitment/detail";
 const QNET_SCHEDULE = "https://apis.data.go.kr/B490007/qualExamSchd/getQualExamSchdList";
+const QNET_BASE = "http://openapi.q-net.or.kr/api/service/rest/InquiryTestInformationNTQSVC";
 const TOEIC_ROBOTS = "https://exam.toeic.co.kr/robots.txt";
 const TOEIC_SCHEDULE = "https://exam.toeic.co.kr/receipt/examSchList.php";
 
@@ -147,16 +148,37 @@ const targets: Target[] = [
       save("jobalio-detail.json", r.body);
     },
   },
+  // Q-net 국가기술자격 시험일정 (openapi.q-net.or.kr, http 전용, `_type=json`).
+  // 연도/페이징 파라미터 없음 → 올해 전체를 반환. 등급별 오퍼레이션 4개 + 종목별 1개.
+  ...(
+    [
+      ["qnet-pe", "getPEList", {}], // 기술사
+      ["qnet-mc", "getMCList", {}], // 기능장
+      ["qnet-e", "getEList", {}], // 기사·산업기사
+      ["qnet-c", "getCList", {}], // 기능사
+      ["qnet-jm", "getJMList", { jmCd: "1320" }], // 종목별 (1320 = 정보처리기사)
+    ] as const
+  ).map(
+    ([name, op, extra]): Target => ({
+      name,
+      needsKey: true,
+      run: async () => {
+        const r = await get(buildUrl(`${QNET_BASE}/${op}`, { _type: "json", ...extra }, QNET_KEY));
+        console.log(`   HTTP ${r.status} ${r.contentType}`);
+        summarizeJson(r.body);
+        save(`${name}.json`, r.body);
+      },
+    }),
+  ),
   {
-    name: "qnet-schedule",
+    // data.go.kr 게이트웨이의 B490007/qualExamSchd 서비스는 이 키로 승인되어 있지 않음 (참고용으로만 유지)
+    name: "qnet-datagokr-gateway",
     needsKey: true,
     run: async () => {
       const r = await get(
-        buildUrl(QNET_SCHEDULE, { numOfRows: 50, pageNo: 1, dataFormat: "json", implYy: YEAR, qualgbCd: "T" }, QNET_KEY),
+        buildUrl(QNET_SCHEDULE, { numOfRows: 5, pageNo: 1, dataFormat: "json", implYy: YEAR, qualgbCd: "T" }, QNET_KEY),
       );
-      console.log(`   HTTP ${r.status} ${r.contentType}`);
-      summarizeJson(r.body);
-      save("qnet-schedule.json", r.body);
+      console.log(`   HTTP ${r.status} ${preview(r.body, 200)}`);
     },
   },
   {
@@ -214,6 +236,7 @@ async function main() {
   for (const t of selected) {
     console.log(`▶ ${t.name}`);
     if (t.needsKey && !(t.name.startsWith("jobalio") ? JOBALIO_KEY : QNET_KEY)) {
+      // (키가 하나도 없으면 여기서 건너뜀)
       console.log("   (건너뜀: 키 없음)\n");
       continue;
     }
