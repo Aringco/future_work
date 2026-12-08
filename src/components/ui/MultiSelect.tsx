@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import Checkbox from "@mui/material/Checkbox";
+import FormControl from "@mui/material/FormControl";
+import InputLabel from "@mui/material/InputLabel";
+import ListItemText from "@mui/material/ListItemText";
+import ListSubheader from "@mui/material/ListSubheader";
+import MenuItem from "@mui/material/MenuItem";
+import Select, { type SelectChangeEvent } from "@mui/material/Select";
+import { useId } from "react";
 import type { CodeOption } from "@/config/job-filters";
 
 interface MultiSelectProps {
@@ -10,64 +17,53 @@ interface MultiSelectProps {
   onChange: (next: string[]) => void;
 }
 
-/** 체크박스 드롭다운. 바깥 클릭/ESC로 닫힌다 */
+const CLEAR = "__clear__";
+
+/** 체크박스 다중 선택 (MUI Select multiple). 선택 없음 = 전체 */
 export function MultiSelect({ label, options, value, onChange }: MultiSelectProps) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const panelId = useId();
+  const id = useId();
+  const labelId = `${id}-label`;
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const summary = (sel: string[]) => {
+    const labels = options.filter((o) => sel.includes(o.code)).map((o) => o.label);
+    return labels.length === 0 ? "전체" : labels.length <= 2 ? labels.join(", ") : `${labels[0]} 외 ${labels.length - 1}`;
+  };
 
-  const selectedLabels = options.filter((o) => value.includes(o.code)).map((o) => o.label);
-  const summary = selectedLabels.length === 0 ? "전체" : selectedLabels.length <= 2 ? selectedLabels.join(", ") : `${selectedLabels[0]} 외 ${selectedLabels.length - 1}`;
-
-  const toggle = (code: string) => onChange(value.includes(code) ? value.filter((c) => c !== code) : [...value, code]);
+  const handle = (e: SelectChangeEvent<string[]>) => {
+    const v = typeof e.target.value === "string" ? e.target.value.split(",") : e.target.value;
+    onChange(v.includes(CLEAR) ? [] : v);
+  };
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((o) => !o)}
-        className={`flex h-9 max-w-[14rem] items-center gap-1.5 rounded-lg border px-3 text-sm ${value.length ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-300 bg-white text-slate-700"}`}
+    <FormControl size="small" sx={{ minWidth: 120, maxWidth: 224 }}>
+      <InputLabel id={labelId} shrink>
+        {label}
+      </InputLabel>
+      <Select<string[]>
+        labelId={labelId}
+        label={label}
+        multiple
+        displayEmpty
+        notched
+        value={value}
+        onChange={handle}
+        renderValue={summary}
+        sx={value.length ? { bgcolor: "#eef2ff", "& .MuiOutlinedInput-notchedOutline": { borderColor: "primary.light" } } : { bgcolor: "#fff" }}
+        MenuProps={{ slotProps: { paper: { sx: { maxHeight: 320 } } } }}
       >
-        <span className="font-medium">{label}</span>
-        <span className="truncate text-xs opacity-80">{summary}</span>
-        <span aria-hidden="true" className="text-xs">
-          ▾
-        </span>
-      </button>
-      {open && (
-        <div id={panelId} role="group" aria-label={`${label} 선택`} className="absolute left-0 z-30 mt-1 max-h-72 w-60 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
-          <div className="mb-1 flex justify-between px-1 text-xs">
-            <span className="text-slate-500">복수 선택 시 하나라도 해당</span>
-            {value.length > 0 && (
-              <button type="button" className="text-brand-600 hover:underline" onClick={() => onChange([])}>
-                해제
-              </button>
-            )}
-          </div>
-          {options.map((o) => (
-            <label key={o.code} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-slate-50">
-              <input type="checkbox" className="size-4 accent-brand-600" checked={value.includes(o.code)} onChange={() => toggle(o.code)} />
-              {o.label}
-            </label>
-          ))}
-        </div>
-      )}
-    </div>
+        <ListSubheader sx={{ lineHeight: "32px", fontSize: 12 }}>복수 선택 시 하나라도 해당</ListSubheader>
+        {value.length > 0 && (
+          <MenuItem value={CLEAR} dense sx={{ color: "primary.main", fontSize: 13 }}>
+            선택 해제
+          </MenuItem>
+        )}
+        {options.map((o) => (
+          <MenuItem key={o.code} value={o.code} dense>
+            <Checkbox size="small" checked={value.includes(o.code)} sx={{ p: 0.5, mr: 1 }} />
+            <ListItemText primary={o.label} slotProps={{ primary: { sx: { fontSize: 14 } } }} />
+          </MenuItem>
+        ))}
+      </Select>
+    </FormControl>
   );
 }

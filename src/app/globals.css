@@ -1,21 +1,7 @@
-@import "tailwindcss";
-
-@theme {
-  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, -apple-system,
-    "Segoe UI", sans-serif;
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-}
+/* 전역 스타일: 리셋·폰트·색상은 MUI CssBaseline + theme(src/theme.ts)이 담당한다. */
 
 html {
   scroll-behavior: smooth;
-}
-
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
 }
 
 /* 상단 고정 내비게이션 높이만큼 앵커 위치를 내린다 */
@@ -63,8 +49,11 @@ section[id] {
 .career-calendar .fc .fc-day-sat .fc-daygrid-day-number {
   color: #2563eb;
 }
-.career-calendar .fc .fc-event {
+.career-calendar .fc .fc-event,
+.career-calendar .fc .fc-daygrid-day {
   cursor: pointer;
+}
+.career-calendar .fc .fc-event {
   font-size: 0.75rem;
   padding: 0 2px;
 }

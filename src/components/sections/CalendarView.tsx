@@ -44,7 +44,6 @@ export default function CalendarView({ events, onEventClick, onDateClick, focus 
         onEventClick(arg.event.id);
       }}
       dateClick={(arg: DateClickArg) => onDateClick(arg.dateStr)}
-      dayCellClassNames="cursor-pointer"
       dayCellContent={(arg) => arg.dayNumberText.replace("일", "")}
     />
   );

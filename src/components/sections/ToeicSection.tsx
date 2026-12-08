@@ -1,16 +1,24 @@
 "use client";
 
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import Box from "@mui/material/Box";
+import Link from "@mui/material/Link";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState, ErrorBox, Notice, SkeletonRows } from "@/components/ui/Feedback";
 import { LastUpdated } from "@/components/ui/LastUpdated";
 import { Section } from "@/components/ui/Section";
+import { TOEIC_SCHEDULE_URL } from "@/config/toeic";
 import { useApi } from "@/hooks/useApi";
 import { dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
 import { lastDate } from "@/lib/exam-kinds";
-import { TOEIC_SCHEDULE_URL } from "@/config/toeic";
 import type { ExamSchedule } from "@/types/exam";
-import { AddButton, AddExamModal, RangeCell, StatusBadge, type ExamCalendarBridge } from "./exam-shared";
+import { AddButton, AddExamModal, HiddenHeadCell, RangeCell, scheduleScrollSx, scheduleTableSx, StatusBadge, type ExamCalendarBridge } from "./exam-shared";
 
 export function ToeicSection({ bridge, onToast }: { bridge?: ExamCalendarBridge; onToast?: (msg: string) => void }) {
   const [showPast, setShowPast] = useState(false);
@@ -38,14 +46,14 @@ export function ToeicSection({ bridge, onToast }: { bridge?: ExamCalendarBridge;
       }
     >
       {meta?.notice && (
-        <div className="mb-3">
+        <Box sx={{ mb: 1.5 }}>
           <Notice>
             {meta.notice}{" "}
-            <a href={TOEIC_SCHEDULE_URL} target="_blank" rel="noopener noreferrer" className="font-medium underline">
-              공식 일정 확인 ↗
-            </a>
+            <Link href={TOEIC_SCHEDULE_URL} target="_blank" rel="noopener noreferrer" color="inherit" sx={{ fontWeight: 500, display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+              공식 일정 확인 <OpenInNewIcon sx={{ fontSize: 14 }} />
+            </Link>
           </Notice>
-        </div>
+        </Box>
       )}
 
       {error ? (
@@ -55,74 +63,62 @@ export function ToeicSection({ bridge, onToast }: { bridge?: ExamCalendarBridge;
       ) : visible.length === 0 ? (
         <EmptyState>표시할 시험 일정이 없습니다.</EmptyState>
       ) : (
-        <div className={`relative -mx-5 max-h-[32rem] overflow-auto sm:mx-0 ${loading ? "opacity-50" : ""}`}>
-          <table className="w-full min-w-[44rem] text-left text-sm">
-            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-white text-xs text-slate-500">
-              <tr>
-                <th scope="col" className="px-5 py-2 font-medium sm:pl-0">
-                  회차
-                </th>
-                <th scope="col" className="px-2 py-2 font-medium">
-                  시험일
-                </th>
-                <th scope="col" className="px-2 py-2 font-medium">
-                  정기 접수
-                </th>
-                <th scope="col" className="px-2 py-2 font-medium">
-                  특별추가 접수
-                </th>
-                <th scope="col" className="px-2 py-2 font-medium">
-                  성적 발표
-                </th>
-                <th scope="col" className="px-5 py-2 sm:pr-0">
-                  <span className="sr-only">달력</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+        <Box sx={{ ...scheduleScrollSx, maxHeight: 512, overflowY: "auto", opacity: loading ? 0.5 : 1 }}>
+          <Table size="small" stickyHeader sx={{ ...scheduleTableSx, minWidth: 704, "& thead th": { ...scheduleTableSx["& thead th"], bgcolor: "#fff" } }}>
+            <TableHead>
+              <TableRow>
+                <TableCell scope="col">회차</TableCell>
+                <TableCell scope="col">시험일</TableCell>
+                <TableCell scope="col">정기 접수</TableCell>
+                <TableCell scope="col">특별추가 접수</TableCell>
+                <TableCell scope="col">성적 발표</TableCell>
+                <HiddenHeadCell scope="col">달력</HiddenHeadCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {visible.map((s) => {
                 const exam = s.dates.exam?.[0].start;
                 const past = isPast(s);
                 return (
-                  <tr key={s.key} className={`align-top ${past ? "text-slate-400" : "text-slate-700"}`}>
-                    <th scope="row" className="px-5 py-2.5 font-medium sm:pl-0">
-                      <div className={past ? "" : "text-slate-900"}>{s.name.replace(" TOEIC", "")}</div>
-                      <div className="mt-1">
+                  <TableRow key={s.key} sx={{ "& > *": { color: past ? "text.disabled" : "#334155" } }}>
+                    <TableCell component="th" scope="row" sx={{ fontWeight: 500 }}>
+                      <Box sx={{ color: past ? undefined : "text.primary" }}>{s.name.replace(" TOEIC", "")}</Box>
+                      <Box sx={{ mt: 0.5 }}>
                         <StatusBadge schedule={s} today={today} />
-                      </div>
-                    </th>
-                    <td className="whitespace-nowrap px-2 py-2.5 tabular-nums">
+                      </Box>
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                       {exam && (
                         <>
-                          <div className={past ? "" : "font-semibold text-slate-900"}>{formatYmdKo(exam)}</div>
-                          <div className="text-xs text-slate-500">{[s.examTime && `${s.examTime} 입실`, exam >= today && dDayLabel(exam, today)].filter(Boolean).join(" · ")}</div>
+                          <Box sx={past ? undefined : { fontWeight: 600, color: "text.primary" }}>{formatYmdKo(exam)}</Box>
+                          <Box sx={{ fontSize: 12, color: "text.secondary" }}>{[s.examTime && `${s.examTime} 입실`, exam >= today && dDayLabel(exam, today)].filter(Boolean).join(" · ")}</Box>
                         </>
                       )}
-                    </td>
-                    <td className="px-2 py-2.5">
+                    </TableCell>
+                    <TableCell>
                       <RangeCell ranges={s.dates.registration} today={today} />
-                    </td>
-                    <td className="px-2 py-2.5">
+                    </TableCell>
+                    <TableCell>
                       <RangeCell ranges={s.dates.additionalRegistration} today={today} />
-                    </td>
-                    <td className="px-2 py-2.5">
+                    </TableCell>
+                    <TableCell>
                       <RangeCell ranges={s.dates.scoreRelease} today={today} />
-                    </td>
-                    <td className="px-5 py-2.5 text-right sm:pr-0">
+                    </TableCell>
+                    <TableCell align="right">
                       <AddButton schedule={s} bridge={bridge} onOpen={setModal} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Box>
       )}
 
       {data && pastCount > 0 && (
-        <button type="button" className="mt-3 text-sm text-brand-600 hover:underline" onClick={() => setShowPast((v) => !v)}>
+        <Link component="button" type="button" underline="hover" variant="body2" sx={{ mt: 1.5 }} onClick={() => setShowPast((v) => !v)}>
           {showPast ? "지난 회차 숨기기" : `지난 회차 ${pastCount}개 보기`}
-        </button>
+        </Link>
       )}
 
       <AddExamModal schedule={modal} bridge={bridge} onClose={() => setModal(null)} onDone={(m) => onToast?.(m)} />

@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Button } from "./Button";
+import CloseIcon from "@mui/icons-material/Close";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTheme } from "@mui/material/styles";
+import { useId, type ReactNode } from "react";
 
 interface ModalProps {
   open: boolean;
@@ -11,72 +18,30 @@ interface ModalProps {
   footer?: ReactNode;
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** 접근성: role=dialog, ESC 닫기, 포커스 트랩, 닫으면 이전 포커스로 복귀 */
+/** MUI Dialog: role=dialog, ESC 닫기, 포커스 트랩, 닫으면 이전 포커스로 복귀 (모바일은 아래에서 올라오는 시트) */
 export function Modal({ open, title, onClose, children, footer }: ModalProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    if (!open) return;
-    const prevFocus = document.activeElement as HTMLElement | null;
-    const panel = panelRef.current;
-    (panel?.querySelector<HTMLElement>(FOCUSABLE) ?? panel)?.focus();
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-      if (e.key !== "Tab" || !panel) return;
-      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
-      prevFocus?.focus?.();
-    };
-  }, [open]);
-
-  if (!open) return null;
+  const theme = useTheme();
+  const mobile = useMediaQuery(theme.breakpoints.down("sm"), { noSsr: true });
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:max-w-lg sm:rounded-2xl"
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <h3 id={titleId} className="font-bold text-slate-900">
-            {title}
-          </h3>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label="닫기">
-            ✕
-          </Button>
-        </div>
-        <div className="px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
-      </div>
-    </div>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      aria-labelledby={titleId}
+      fullWidth
+      maxWidth="sm"
+      transitionDuration={{ enter: 150, exit: 0 }}
+      sx={mobile ? { "& .MuiDialog-container": { alignItems: "flex-end" } } : undefined}
+      slotProps={{ paper: { sx: mobile ? { m: 0, width: "100%", maxWidth: "100%", borderRadius: "16px 16px 0 0" } : { borderRadius: 3 } } }}
+    >
+      <DialogTitle id={titleId} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", py: 1.5, fontSize: 16, fontWeight: 700, borderBottom: 1, borderColor: "divider" }}>
+        {title}
+        <IconButton size="small" onClick={onClose} aria-label="닫기" edge="end">
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent sx={{ pt: "16px !important" }}>{children}</DialogContent>
+      {footer && <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: "divider", gap: 1, flexWrap: "wrap", "& > :not(style) ~ :not(style)": { ml: 0 } }}>{footer}</DialogActions>}
+    </Dialog>
   );
 }

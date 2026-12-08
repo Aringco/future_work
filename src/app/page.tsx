@@ -1,3 +1,9 @@
+import AppBar from "@mui/material/AppBar";
+import Container from "@mui/material/Container";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Toolbar from "@mui/material/Toolbar";
+import Typography from "@mui/material/Typography";
 import { Dashboard } from "@/components/Dashboard";
 
 const NAV = [
@@ -12,28 +18,40 @@ const NAV = [
 export default function Home() {
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-6">
-          <a href="#" className="shrink-0 font-extrabold tracking-tight text-slate-900">
-            커리어 대시보드
-          </a>
-          <nav aria-label="섹션 바로가기" className="-mx-1 flex min-w-0 gap-1 overflow-x-auto">
-            {NAV.map((n) => (
-              <a key={n.id} href={`#${n.id}`} className="whitespace-nowrap rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                {n.label}
-              </a>
-            ))}
-          </nav>
-        </div>
-      </header>
+      <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: "divider", bgcolor: "rgba(255,255,255,0.9)", backdropFilter: "blur(8px)" }}>
+        <Container maxWidth="lg">
+          <Toolbar disableGutters variant="dense" sx={{ gap: 2, minHeight: 56 }}>
+            <Link href="#" underline="none" color="text.primary" sx={{ flexShrink: 0, fontWeight: 800, letterSpacing: "-0.02em" }}>
+              커리어 대시보드
+            </Link>
+            <Stack component="nav" aria-label="섹션 바로가기" direction="row" spacing={0.5} sx={{ minWidth: 0, overflowX: "auto" }}>
+              {NAV.map((n) => (
+                <Link
+                  key={n.id}
+                  href={`#${n.id}`}
+                  underline="none"
+                  color="text.secondary"
+                  sx={{ whiteSpace: "nowrap", borderRadius: 1, px: 1, py: 0.5, fontSize: 14, "&:hover": { bgcolor: "action.hover", color: "text.primary" } }}
+                >
+                  {n.label}
+                </Link>
+              ))}
+            </Stack>
+          </Toolbar>
+        </Container>
+      </AppBar>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        <Dashboard />
-      </main>
+      <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 4 } }}>
+        <Stack spacing={3}>
+          <Dashboard />
+        </Stack>
+      </Container>
 
-      <footer className="mx-auto max-w-6xl px-4 pb-10 text-xs text-slate-400 sm:px-6">
-        데이터 출처: 공공데이터포털(잡알리오), 한국산업인력공단 Q-net, YBM 한국TOEIC위원회. 개인 일정·계획은 이 브라우저에만 저장됩니다.
-      </footer>
+      <Container component="footer" maxWidth="lg" sx={{ pb: 5 }}>
+        <Typography variant="caption" color="text.disabled">
+          데이터 출처: 공공데이터포털(잡알리오), 한국산업인력공단 Q-net, YBM 한국TOEIC위원회. 개인 일정·계획은 이 브라우저에만 저장됩니다.
+        </Typography>
+      </Container>
     </>
   );
 }

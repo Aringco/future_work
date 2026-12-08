@@ -1,3 +1,6 @@
+import Box from "@mui/material/Box";
+import Paper from "@mui/material/Paper";
+import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
 
 interface SectionProps {
@@ -15,20 +18,25 @@ const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"];
 export function Section({ id, index, title, description, actions, children }: SectionProps) {
   const headingId = `${id}-title`;
   return (
-    <section id={id} aria-labelledby={headingId} className="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-        <div className="min-w-0">
-          <h2 id={headingId} className="text-lg font-bold tracking-tight text-slate-900">
-            <span className="mr-1.5 text-brand-600" aria-hidden="true">
+    // position: relative — 내부 visuallyHidden 요소가 섹션 밖으로 넘치지 않도록 (모바일 가로 스크롤 방지)
+    <Paper component="section" id={id} aria-labelledby={headingId} variant="outlined" sx={{ position: "relative", borderRadius: 4, boxShadow: "0 1px 2px rgba(15,23,42,0.04)" }}>
+      <Box component="header" sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, borderBottom: 1, borderColor: "#f1f5f9", px: { xs: 2.5, sm: 3 }, py: 2 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography component="h2" id={headingId} sx={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.01em" }}>
+            <Box component="span" aria-hidden="true" sx={{ mr: 0.75, color: "primary.main" }}>
               {CIRCLED[index - 1] ?? index}
-            </span>
+            </Box>
             {title}
-          </h2>
-          {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
-        </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </header>
-      <div className="px-5 py-5 sm:px-6">{children}</div>
-    </section>
+          </Typography>
+          {description && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+              {description}
+            </Typography>
+          )}
+        </Box>
+        {actions && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{actions}</Box>}
+      </Box>
+      <Box sx={{ px: { xs: 2.5, sm: 3 }, py: 2.5 }}>{children}</Box>
+    </Paper>
   );
 }

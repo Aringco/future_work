@@ -1,6 +1,13 @@
 "use client";
 
+import Box from "@mui/material/Box";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Stack from "@mui/material/Stack";
+import TableCell, { type TableCellProps } from "@mui/material/TableCell";
+import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
+import { srOnly } from "@/components/ui/a11y";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -16,22 +23,50 @@ export interface ExamCalendarBridge {
   onRemove: (scheduleKey: string) => number;
 }
 
+/** 일정 표 공통 스타일 */
+export const scheduleTableSx = {
+  minWidth: 0,
+  "& th, & td": { fontSize: 14, verticalAlign: "top", px: 1, py: 1.25 },
+  "& th:first-of-type, & td:first-of-type": { pl: { xs: 2.5, sm: 0 } },
+  "& th:last-of-type, & td:last-of-type": { pr: { xs: 2.5, sm: 0 } },
+  "& thead th": { fontSize: 12, fontWeight: 500, color: "text.secondary", py: 1 },
+} as const;
+
+/** 표 컨테이너: 모바일에서는 섹션 패딩까지 꽉 채워 가로 스크롤 */
+export const scheduleScrollSx = { position: "relative", mx: { xs: -2.5, sm: 0 }, overflowX: "auto" } as const;
+
+/** 스크린리더 전용 헤더 셀 */
+export function HiddenHeadCell({ children, ...rest }: TableCellProps) {
+  return (
+    <TableCell {...rest}>
+      <Box component="span" sx={srOnly}>
+        {children}
+      </Box>
+    </TableCell>
+  );
+}
+
 /** 표 셀: 기간 목록 (오늘이 포함되면 강조) */
 export function RangeCell({ ranges, extra, today }: { ranges?: DateRange[]; extra?: DateRange[]; today: string }) {
-  if (!ranges?.length && !extra?.length) return <span className="text-slate-300">–</span>;
+  if (!ranges?.length && !extra?.length)
+    return (
+      <Box component="span" sx={{ color: "#cbd5e1" }}>
+        –
+      </Box>
+    );
   return (
-    <div className="space-y-0.5">
+    <Stack spacing={0.25}>
       {ranges?.map((r, i) => (
-        <div key={i} className={`whitespace-nowrap tabular-nums ${isWithin(today, r) ? "font-semibold text-emerald-700" : ""}`}>
+        <Box key={i} sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", ...(isWithin(today, r) && { fontWeight: 600, color: "#047857" }) }}>
           {formatRange(r)}
-        </div>
+        </Box>
       ))}
       {extra?.map((r, i) => (
-        <div key={`x${i}`} className={`whitespace-nowrap text-xs tabular-nums ${isWithin(today, r) ? "font-semibold text-emerald-700" : "text-slate-400"}`}>
+        <Box key={`x${i}`} sx={{ whiteSpace: "nowrap", fontSize: 12, fontVariantNumeric: "tabular-nums", ...(isWithin(today, r) ? { fontWeight: 600, color: "#047857" } : { color: "text.disabled" }) }}>
           추가 {formatRange(r)}
-        </div>
+        </Box>
       ))}
-    </div>
+    </Stack>
   );
 }
 
@@ -87,7 +122,7 @@ export function AddExamModal({ schedule, bridge, onClose, onDone }: { schedule: 
       footer={
         <>
           {added.size > 0 && (
-            <Button variant="danger" onClick={removeAll} className="mr-auto">
+            <Button variant="danger" onClick={removeAll} sx={{ mr: "auto" }}>
               담은 일정 모두 빼기
             </Button>
           )}
@@ -98,41 +133,59 @@ export function AddExamModal({ schedule, bridge, onClose, onDone }: { schedule: 
         </>
       }
     >
-      <p className="font-semibold text-slate-900">{schedule.name}</p>
-      {schedule.category && <p className="text-sm text-slate-500">{schedule.category}</p>}
-      <fieldset className="mt-3 space-y-1">
-        <legend className="sr-only">담을 일정</legend>
-        {kinds.map((k) => {
-          const isAdded = added.has(k);
-          return (
-            <label key={k} className={`flex items-start gap-2.5 rounded-lg px-2 py-1.5 ${isAdded ? "bg-slate-50" : "cursor-pointer hover:bg-slate-50"}`}>
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4 accent-brand-600"
-                checked={isAdded || checked.has(k)}
+      <Typography sx={{ fontWeight: 600 }}>{schedule.name}</Typography>
+      {schedule.category && (
+        <Typography variant="body2" color="text.secondary">
+          {schedule.category}
+        </Typography>
+      )}
+      <Box component="fieldset" sx={{ position: "relative", border: 0, m: 0, mt: 1.5, p: 0 }}>
+        <Box component="legend" sx={srOnly}>
+          담을 일정
+        </Box>
+        <Stack spacing={0.5}>
+          {kinds.map((k) => {
+            const isAdded = added.has(k);
+            return (
+              <FormControlLabel
+                key={k}
                 disabled={isAdded}
-                onChange={(e) =>
-                  setChecked((prev) => {
-                    const next = new Set(prev);
-                    if (e.target.checked) next.add(k);
-                    else next.delete(k);
-                    return next;
-                  })
+                sx={{ m: 0, alignItems: "flex-start", borderRadius: 2, px: 0.5, py: 0.25, bgcolor: isAdded ? "#f8fafc" : undefined, "&:hover": { bgcolor: "#f8fafc" }, "& .Mui-disabled": { color: "inherit" } }}
+                control={
+                  <Checkbox
+                    size="small"
+                    sx={{ p: 0.5, mr: 1 }}
+                    checked={isAdded || checked.has(k)}
+                    onChange={(e) =>
+                      setChecked((prev) => {
+                        const next = new Set(prev);
+                        if (e.target.checked) next.add(k);
+                        else next.delete(k);
+                        return next;
+                      })
+                    }
+                  />
+                }
+                label={
+                  <Box sx={{ fontSize: 14, pt: 0.5 }}>
+                    <Box component="span" sx={{ fontWeight: 500, color: "#1e293b" }}>
+                      {KIND_LABEL[k]}
+                    </Box>
+                    {isAdded && (
+                      <Badge tone="green" sx={{ ml: 0.75 }}>
+                        담김
+                      </Badge>
+                    )}
+                    <Box component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
+                      {schedule.dates[k]!.map(formatRange).join(", ")}
+                    </Box>
+                  </Box>
                 }
               />
-              <span className="flex-1 text-sm">
-                <span className="font-medium text-slate-800">{KIND_LABEL[k]}</span>
-                {isAdded && (
-                  <Badge tone="green" className="ml-1.5">
-                    담김
-                  </Badge>
-                )}
-                <span className="block text-xs tabular-nums text-slate-500">{schedule.dates[k]!.map(formatRange).join(", ")}</span>
-              </span>
-            </label>
-          );
-        })}
-      </fieldset>
+            );
+          })}
+        </Stack>
+      </Box>
     </Modal>
   );
 }

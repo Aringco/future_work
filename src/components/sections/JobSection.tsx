@@ -1,5 +1,17 @@
 "use client";
 
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import SearchIcon from "@mui/icons-material/Search";
+import Box from "@mui/material/Box";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import InputAdornment from "@mui/material/InputAdornment";
+import Link from "@mui/material/Link";
+import MenuItem from "@mui/material/MenuItem";
+import Pagination from "@mui/material/Pagination";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -78,49 +90,57 @@ export function JobSection({ seenIds, onSeen, onAddDeadline, isDeadlineAdded }: 
   return (
     <Section id="jobs" index={1} title="공공기관 채용공고" description="잡알리오 · 서버에서 1시간마다 갱신" actions={<LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />}>
       {/* 필터 바 */}
-      <div className="space-y-3">
-        <form onSubmit={onSearch} className="flex gap-2" role="search">
-          <label htmlFor="job-keyword" className="sr-only">
-            공고 제목 검색
-          </label>
-          <input
+      <Stack spacing={2}>
+        <Stack component="form" direction="row" spacing={1} role="search" onSubmit={onSearch}>
+          <TextField
             id="job-keyword"
             type="search"
             value={keywordDraft}
             onChange={(e) => setKeywordDraft(e.target.value)}
             placeholder="공고 제목 검색 (예: 전산, 사무)"
-            maxLength={50}
-            className="h-9 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm"
+            fullWidth
+            slotProps={{
+              htmlInput: { maxLength: 50, "aria-label": "공고 제목 검색" },
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              },
+            }}
           />
-          <Button type="submit" variant="primary" size="sm" className="h-9">
+          <Button type="submit" variant="primary">
             검색
           </Button>
-        </form>
-        <div className="flex flex-wrap items-center gap-2">
+        </Stack>
+        <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
           <MultiSelect label="지역" options={REGIONS} value={filters.regions} onChange={(regions) => update({ regions })} />
           <MultiSelect label="고용형태" options={HIRE_TYPES} value={filters.hireTypes} onChange={(hireTypes) => update({ hireTypes })} />
-          <label className="sr-only" htmlFor="job-recruit-type">
-            채용구분
-          </label>
-          <select
+          <TextField
             id="job-recruit-type"
+            select
+            label="채용구분"
             value={filters.recruitType}
             onChange={(e) => update({ recruitType: e.target.value })}
-            className={`h-9 rounded-lg border px-2 text-sm ${filters.recruitType ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-300 bg-white text-slate-700"}`}
+            sx={{ minWidth: 120, "& .MuiInputBase-root": { bgcolor: filters.recruitType ? "#eef2ff" : "#fff" } }}
+            slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
           >
-            <option value="">채용구분 전체</option>
+            <MenuItem value="">전체</MenuItem>
             {RECRUIT_TYPES.map((o) => (
-              <option key={o.code} value={o.code}>
+              <MenuItem key={o.code} value={o.code}>
                 {o.label}
-              </option>
+              </MenuItem>
             ))}
-          </select>
+          </TextField>
           <MultiSelect label="학력" options={EDUCATION} value={filters.education} onChange={(education) => update({ education })} />
           <MultiSelect label="NCS" options={NCS} value={filters.ncs} onChange={(ncs) => update({ ncs })} />
-          <label className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm text-slate-700">
-            <input type="checkbox" className="size-4 accent-brand-600" checked={filters.ongoingOnly} onChange={(e) => update({ ongoingOnly: e.target.checked })} />
-            진행 중만
-          </label>
+          <FormControlLabel
+            control={<Checkbox size="small" checked={filters.ongoingOnly} onChange={(e) => update({ ongoingOnly: e.target.checked })} />}
+            label="진행 중만"
+            slotProps={{ typography: { sx: { fontSize: 14 } } }}
+            sx={{ mr: 0 }}
+          />
           {activeFilterCount > 0 && (
             <Button
               size="sm"
@@ -133,32 +153,32 @@ export function JobSection({ seenIds, onSeen, onAddDeadline, isDeadlineAdded }: 
               필터 초기화
             </Button>
           )}
-        </div>
-      </div>
+        </Stack>
+      </Stack>
 
       {/* 결과 요약 */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
-        <p className="text-slate-600" aria-live="polite">
+      <Stack direction="row" useFlexGap sx={{ mt: 2.5, pt: 2, borderTop: 1, borderColor: "#f1f5f9", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+        <Typography variant="body2" color="text.secondary" aria-live="polite">
           {data ? (
             <>
-              총 <strong className="text-slate-900">{data.total.toLocaleString()}</strong>건
-              {filters.keyword && <> · “{filters.keyword}”</>}
+              총{" "}
+              <Box component="strong" sx={{ color: "text.primary" }}>
+                {data.total.toLocaleString()}
+              </Box>
+              건{filters.keyword && <> · “{filters.keyword}”</>}
             </>
           ) : (
-            " "
+            " "
           )}
-        </p>
-        <label className="flex items-center gap-1.5 text-slate-600">
-          <span className="text-xs">정렬 (현재 페이지 안에서)</span>
-          <select value={filters.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as JobFilters["sort"] }))} className="h-8 rounded-md border border-slate-300 bg-white px-2 text-sm">
-            <option value="deadline">마감 임박순</option>
-            <option value="recent">최신 공고순</option>
-          </select>
-        </label>
-      </div>
+        </Typography>
+        <TextField select label="정렬 (현재 페이지 안에서)" value={filters.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as JobFilters["sort"] }))} sx={{ minWidth: 180 }}>
+          <MenuItem value="deadline">마감 임박순</MenuItem>
+          <MenuItem value="recent">최신 공고순</MenuItem>
+        </TextField>
+      </Stack>
 
       {/* 목록 */}
-      <div className="mt-3">
+      <Box sx={{ mt: 1.5 }}>
         {error ? (
           <ErrorBox message={error} onRetry={() => reload()} />
         ) : !data ? (
@@ -166,27 +186,28 @@ export function JobSection({ seenIds, onSeen, onAddDeadline, isDeadlineAdded }: 
         ) : data.items.length === 0 ? (
           <EmptyState>조건에 맞는 공고가 없습니다. 필터를 줄여 보세요.</EmptyState>
         ) : (
-          <ul className={`divide-y divide-slate-100 transition-opacity ${loading ? "opacity-50" : ""}`}>
+          <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, transition: "opacity .2s", opacity: loading ? 0.5 : 1, "& > li + li": { borderTop: 1, borderColor: "#f1f5f9" } }}>
             {data.items.map((job) => (
               <JobItem key={job.id} job={job} today={today} isNew={!!seenIds && !seenIds.has(job.id)} onAddDeadline={onAddDeadline} added={isDeadlineAdded?.(job.id) ?? false} />
             ))}
-          </ul>
+          </Box>
         )}
-      </div>
+      </Box>
 
       {/* 페이지네이션 */}
       {data && data.total > data.pageSize && (
-        <nav aria-label="채용공고 페이지" className="mt-4 flex items-center justify-center gap-3 text-sm">
-          <Button size="sm" disabled={filters.page <= 1 || loading} onClick={() => update({ page: filters.page - 1 })}>
-            ← 이전
-          </Button>
-          <span className="tabular-nums text-slate-600">
-            {filters.page} / {totalPages.toLocaleString()}
-          </span>
-          <Button size="sm" disabled={filters.page >= totalPages || loading} onClick={() => update({ page: filters.page + 1 })}>
-            다음 →
-          </Button>
-        </nav>
+        <Pagination
+          aria-label="채용공고 페이지"
+          count={totalPages}
+          page={Math.min(filters.page, totalPages)}
+          onChange={(_, page) => update({ page })}
+          disabled={loading}
+          color="primary"
+          shape="rounded"
+          size="small"
+          siblingCount={1}
+          sx={{ mt: 2.5, display: "flex", justifyContent: "center" }}
+        />
       )}
     </Section>
   );
@@ -198,8 +219,8 @@ function JobItem({ job, today, isNew, onAddDeadline, added }: { job: JobPosting;
   const hasDetail = job.qualification || job.preference || job.procedure;
 
   return (
-    <li className={`py-3 ${job.ongoing ? "" : "opacity-60"}`}>
-      <div className="flex flex-wrap items-center gap-1.5">
+    <Box component="li" sx={{ py: 1.5, opacity: job.ongoing ? 1 : 0.6 }}>
+      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
         {job.deadline && <Badge tone={left !== null && left < 0 ? "neutral" : urgent ? "red" : "brand"}>{dDayLabel(job.deadline, today)}</Badge>}
         {isNew && <Badge tone="green">NEW</Badge>}
         {job.hireTypes.map((h) => (
@@ -208,48 +229,61 @@ function JobItem({ job, today, isNew, onAddDeadline, added }: { job: JobPosting;
           </Badge>
         ))}
         {job.recruitType && <Badge tone="violet">{job.recruitType}</Badge>}
-      </div>
-      <a href={job.alioUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block font-semibold leading-snug text-slate-900 hover:text-brand-700 hover:underline">
+      </Stack>
+      <Link href={job.alioUrl} target="_blank" rel="noopener noreferrer" underline="hover" color="text.primary" sx={{ mt: 0.5, display: "block", fontWeight: 600, lineHeight: 1.4, "&:hover": { color: "primary.dark" } }}>
         {job.title}
-      </a>
-      <p className="mt-0.5 flex flex-wrap gap-x-2 text-sm text-slate-500">
-        <span className="font-medium text-slate-700">{job.institution}</span>
+      </Link>
+      <Typography variant="body2" color="text.secondary" component="p" sx={{ mt: 0.25, display: "flex", flexWrap: "wrap", columnGap: 1 }}>
+        <Box component="span" sx={{ fontWeight: 500, color: "#334155" }}>
+          {job.institution}
+        </Box>
         {job.regions.length > 0 && <span>{job.regions.join(", ")}</span>}
         {job.headcount !== null && job.headcount > 0 && <span>{job.headcount}명</span>}
         {job.education.length > 0 && <span>{job.education.join(", ")}</span>}
         {job.deadline && <span>마감 {formatYmdKo(job.deadline)}</span>}
-      </p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      </Typography>
+      <Stack direction="row" useFlexGap sx={{ mt: 0.75, flexWrap: "wrap", alignItems: "center", columnGap: 2, rowGap: 0.5, fontSize: 12 }}>
         {job.sourceUrl && (
-          <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">
-            기관 원문 ↗
-          </a>
+          <Link href={job.sourceUrl} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+            기관 원문 <OpenInNewIcon sx={{ fontSize: 12 }} />
+          </Link>
         )}
         {onAddDeadline && job.deadline && job.ongoing && (
-          <button type="button" className="text-brand-600 hover:underline disabled:text-slate-400 disabled:no-underline" disabled={added} onClick={() => onAddDeadline(job)}>
+          <Link
+            component="button"
+            type="button"
+            underline="hover"
+            disabled={added}
+            onClick={() => onAddDeadline(job)}
+            sx={{ fontSize: 12, "&:disabled": { color: "text.disabled", textDecoration: "none", cursor: "default" } }}
+          >
             {added ? "마감일 담김 ✓" : "마감일 달력에 담기"}
-          </button>
+          </Link>
         )}
         {hasDetail && (
-          <details className="w-full">
-            <summary className="cursor-pointer text-slate-500 hover:text-slate-700">지원자격 · 전형 보기</summary>
-            <dl className="mt-2 space-y-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+          <Box component="details" sx={{ width: "100%", "& > summary": { cursor: "pointer", color: "text.secondary", "&:hover": { color: "text.primary" } } }}>
+            <summary>지원자격 · 전형 보기</summary>
+            <Box component="dl" sx={{ mt: 1, mb: 0, p: 1.5, borderRadius: 2, bgcolor: "#f8fafc", fontSize: 14, color: "#334155", "& > div + div": { mt: 1 } }}>
               {job.qualification && <DetailText label="지원자격" text={job.qualification} />}
               {job.preference && <DetailText label="우대사항" text={job.preference} />}
               {job.procedure && <DetailText label="전형절차" text={job.procedure} />}
-            </dl>
-          </details>
+            </Box>
+          </Box>
         )}
-      </div>
-    </li>
+      </Stack>
+    </Box>
   );
 }
 
 function DetailText({ label, text }: { label: string; text: string }) {
   return (
     <div>
-      <dt className="text-xs font-semibold text-slate-500">{label}</dt>
-      <dd className="whitespace-pre-line break-keep">{text}</dd>
+      <Box component="dt" sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
+        {label}
+      </Box>
+      <Box component="dd" sx={{ m: 0, whiteSpace: "pre-line", wordBreak: "keep-all" }}>
+        {text}
+      </Box>
     </div>
   );
 }

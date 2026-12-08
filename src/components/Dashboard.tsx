@@ -1,5 +1,6 @@
 "use client";
 
+import Stack from "@mui/material/Stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarSection } from "@/components/sections/CalendarSection";
 import { EventFormSection } from "@/components/sections/EventFormSection";
@@ -70,12 +71,12 @@ function DashboardSections() {
     <>
       {ud.warning && (
         <Notice>
-          <div className="flex items-start justify-between gap-3">
+          <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between", gap: 1.5 }}>
             <span>{ud.warning}</span>
             <Button size="sm" variant="ghost" onClick={ud.dismissWarning}>
               닫기
             </Button>
-          </div>
+          </Stack>
         </Notice>
       )}
       <JobSection seenIds={ud.initialSeenJobIds} onSeen={ud.loaded ? onSeen : undefined} onAddDeadline={ud.loaded ? onAddDeadline : undefined} isDeadlineAdded={ud.isJobDeadlineAdded} />

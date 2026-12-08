@@ -1,5 +1,7 @@
 "use client";
 
+import Alert from "@mui/material/Alert";
+import Stack from "@mui/material/Stack";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
 type Tone = "info" | "error";
@@ -11,6 +13,7 @@ interface ToastItem {
 
 const ToastContext = createContext<(message: string, tone?: Tone) => void>(() => {});
 
+/** 화면 하단 알림 (최대 3개, 3.5초 후 사라짐) */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
@@ -24,13 +27,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4">
+      <Stack aria-live="polite" role="status" spacing={1} sx={{ pointerEvents: "none", position: "fixed", insetInline: 0, bottom: 16, zIndex: (t) => t.zIndex.snackbar, alignItems: "center", px: 2 }}>
         {items.map((t) => (
-          <div key={t.id} className={`pointer-events-auto max-w-md rounded-lg px-4 py-2.5 text-sm font-medium text-white shadow-lg ${t.tone === "error" ? "bg-red-600" : "bg-slate-900"}`}>
+          <Alert
+            key={t.id}
+            icon={false}
+            variant="filled"
+            severity={t.tone === "error" ? "error" : "info"}
+            sx={{ pointerEvents: "auto", maxWidth: 448, py: 0.25, fontWeight: 500, boxShadow: 6, ...(t.tone === "info" && { bgcolor: "#0f172a" }) }}
+          >
             {t.message}
-          </div>
+          </Alert>
         ))}
-      </div>
+      </Stack>
     </ToastContext.Provider>
   );
 }

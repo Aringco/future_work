@@ -69,6 +69,7 @@ async function main() {
   const disabled = await dialog.getByRole("button", { name: /개 담기$/ }).isDisabled();
   check("이미 담은 항목은 다시 담을 수 없음", disabled);
   await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
   check("ESC로 모달 닫힘", (await page.getByRole("dialog").count()) === 0);
 
   // 5) 새로고침 후 유지

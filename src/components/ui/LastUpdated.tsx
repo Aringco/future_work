@@ -1,5 +1,7 @@
 "use client";
 
+import RefreshIcon from "@mui/icons-material/Refresh";
+import Typography from "@mui/material/Typography";
 import { timeKST, todayKST } from "@/lib/date";
 import { Button } from "./Button";
 
@@ -14,14 +16,22 @@ export function LastUpdated({ fetchedAt, loading, onRefresh }: { fetchedAt?: str
   return (
     <>
       {label && (
-        <span className="text-xs text-slate-500" title="원본 서버에서 받아온 시각 (서버 캐시 기준)">
+        <Typography variant="caption" color="text.secondary" title="원본 서버에서 받아온 시각 (서버 캐시 기준)">
           마지막 갱신 {label}
-        </span>
+        </Typography>
       )}
-      <Button size="sm" onClick={onRefresh} disabled={loading} aria-label="새로고침">
-        <span aria-hidden="true" className={loading ? "inline-block animate-spin" : ""}>
-          ↻
-        </span>
+      <Button
+        size="sm"
+        onClick={onRefresh}
+        disabled={loading}
+        aria-label="새로고침"
+        startIcon={
+          <RefreshIcon
+            aria-hidden="true"
+            sx={loading ? { animation: "spin 1s linear infinite", "@keyframes spin": { to: { transform: "rotate(360deg)" } } } : undefined}
+          />
+        }
+      >
         새로고침
       </Button>
     </>

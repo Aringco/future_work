@@ -1,6 +1,24 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import CloseIcon from "@mui/icons-material/Close";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
+import Checkbox from "@mui/material/Checkbox";
+import Collapse from "@mui/material/Collapse";
+import IconButton from "@mui/material/IconButton";
+import InputBase from "@mui/material/InputBase";
+import LinearProgress from "@mui/material/LinearProgress";
+import Link from "@mui/material/Link";
+import Paper from "@mui/material/Paper";
+import Skeleton from "@mui/material/Skeleton";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import { useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -10,6 +28,7 @@ import { formatRange, todayKST } from "@/lib/date";
 import { addItem, emptyPlan, GOAL_MAX, monthExamEvents, monthKeyOf, moveItem, PLAN_ITEM_MAX, progress, removeItem, updateItem } from "@/lib/plan";
 import { backupFileName, parseBackup, serializeBackup } from "@/lib/storage/backup";
 import type { MonthlyPlan, UserData, UserEvent } from "@/types/user-data";
+import { ColorDot } from "./CalendarSection";
 
 export interface YearPlanSectionProps {
   data: UserData;
@@ -21,6 +40,7 @@ export interface YearPlanSectionProps {
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+const GRID = { display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" } } as const;
 
 export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importData, onToast }: YearPlanSectionProps) {
   const today = todayKST();
@@ -72,27 +92,27 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importDat
       title="연간 월별 계획"
       description="달마다 목표와 할 일을 적고 진행률을 확인합니다 · 입력하면 자동 저장"
       actions={
-        <div className="flex items-center gap-1" role="group" aria-label="연도 선택">
-          <Button size="sm" variant="ghost" aria-label="이전 연도" onClick={() => setYear((y) => y - 1)} disabled={year <= thisYear - 1}>
-            ‹
-          </Button>
-          <span className="min-w-[4.5rem] text-center font-bold tabular-nums text-slate-900" aria-live="polite">
+        <Stack direction="row" role="group" aria-label="연도 선택" sx={{ alignItems: "center" }}>
+          <IconButton size="small" aria-label="이전 연도" onClick={() => setYear((y) => y - 1)} disabled={year <= thisYear - 1}>
+            <ChevronLeftIcon />
+          </IconButton>
+          <Typography aria-live="polite" sx={{ minWidth: 72, textAlign: "center", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
             {year}년
-          </span>
-          <Button size="sm" variant="ghost" aria-label="다음 연도" onClick={() => setYear((y) => y + 1)} disabled={year >= thisYear + 1}>
-            ›
-          </Button>
-        </div>
+          </Typography>
+          <IconButton size="small" aria-label="다음 연도" onClick={() => setYear((y) => y + 1)} disabled={year >= thisYear + 1}>
+            <ChevronRightIcon />
+          </IconButton>
+        </Stack>
       }
     >
       {!loaded ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Box sx={GRID}>
           {MONTHS.map((m) => (
-            <div key={m} className="h-56 animate-pulse rounded-xl bg-slate-100" />
+            <Skeleton key={m} variant="rounded" height={224} />
           ))}
-        </div>
+        </Box>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Box sx={GRID}>
           {MONTHS.map((m) => {
             const key = monthKeyOf(year, m);
             return (
@@ -109,19 +129,21 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importDat
               />
             );
           })}
-        </div>
+        </Box>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-        <span className="mr-auto text-xs text-slate-500">일정·계획은 이 브라우저에만 저장됩니다. 다른 기기로 옮기거나 백업하려면 JSON 파일을 쓰세요.</span>
+      <Stack direction="row" useFlexGap sx={{ mt: 3, pt: 2, borderTop: 1, borderColor: "#f1f5f9", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+        <Typography variant="caption" color="text.secondary" sx={{ mr: "auto" }}>
+          일정·계획은 이 브라우저에만 저장됩니다. 다른 기기로 옮기거나 백업하려면 JSON 파일을 쓰세요.
+        </Typography>
         <Button size="sm" onClick={exportJson} disabled={!loaded}>
           JSON 내보내기
         </Button>
         <Button size="sm" onClick={() => fileRef.current?.click()} disabled={!loaded}>
           JSON 가져오기
         </Button>
-        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} aria-label="백업 파일 선택" />
-      </div>
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} aria-label="백업 파일 선택" />
+      </Stack>
 
       <Modal
         open={!!pendingImport}
@@ -130,7 +152,9 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importDat
         footer={
           confirmReplace ? (
             <>
-              <span className="mr-auto self-center text-sm text-red-700">현재 데이터가 모두 지워집니다.</span>
+              <Typography variant="body2" sx={{ mr: "auto", color: "#b91c1c" }}>
+                현재 데이터가 모두 지워집니다.
+              </Typography>
               <Button onClick={() => setConfirmReplace(false)}>취소</Button>
               <Button variant="danger" onClick={() => doImport("replace")}>
                 덮어쓰기
@@ -138,7 +162,7 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importDat
             </>
           ) : (
             <>
-              <Button variant="danger" className="mr-auto" onClick={() => setConfirmReplace(true)}>
+              <Button variant="danger" sx={{ mr: "auto" }} onClick={() => setConfirmReplace(true)}>
                 덮어쓰기…
               </Button>
               <Button onClick={() => setPendingImport(null)}>취소</Button>
@@ -150,19 +174,19 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, importDat
         }
       >
         {pendingImport && (
-          <div className="space-y-2 text-sm text-slate-700">
-            <p>
+          <Stack spacing={1} sx={{ fontSize: 14, color: "#334155" }}>
+            <Typography variant="body2">
               파일에 일정 <strong>{pendingImport.events.length}</strong>개, 월별 계획 <strong>{Object.keys(pendingImport.plans).length}</strong>개월이 있습니다.
-            </p>
-            <ul className="list-disc space-y-1 pl-5">
+            </Typography>
+            <Box component="ul" sx={{ m: 0, pl: 2.5, "& li + li": { mt: 0.5 } }}>
               <li>
                 <strong>합치기</strong>: 지금 데이터는 그대로 두고 없는 항목만 추가합니다 (권장).
               </li>
               <li>
                 <strong>덮어쓰기</strong>: 지금 데이터를 지우고 파일 내용으로 바꿉니다.
               </li>
-            </ul>
-          </div>
+            </Box>
+          </Stack>
         )}
       </Modal>
     </Section>
@@ -180,8 +204,19 @@ interface MonthCardProps {
   onFocusMonth: () => void;
 }
 
+const inlineInputSx = {
+  width: "100%",
+  fontSize: 14,
+  px: 0.75,
+  borderRadius: 1,
+  border: "1px solid transparent",
+  "&:hover": { borderColor: "#e2e8f0" },
+  "&.Mui-focused": { borderColor: "#cbd5e1", bgcolor: "#fff" },
+} as const;
+
 function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange, onFocusMonth }: MonthCardProps) {
   const [draft, setDraft] = useState("");
+  const [memoOpen, setMemoOpen] = useState(!!plan.memo);
   const { done, total, percent } = progress(plan);
   const examEvents = useMemo(() => monthExamEvents(events, monthKey), [events, monthKey]);
   const headingId = `plan-${monthKey}`;
@@ -191,7 +226,7 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
     if (next !== plan) onChange(next);
     setDraft("");
   };
-  const onDraftKey = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onDraftKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       add();
@@ -199,119 +234,144 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
   };
 
   return (
-    <article aria-labelledby={headingId} className={`flex flex-col rounded-xl border p-3 ${isCurrent ? "border-brand-500 bg-brand-50/40 ring-1 ring-brand-500" : "border-slate-200"} ${isPast ? "bg-slate-50/60" : ""}`}>
-      <header className="flex items-center justify-between gap-2">
-        <h3 id={headingId} className={`text-base font-bold ${isPast ? "text-slate-500" : "text-slate-900"}`}>
+    <Paper
+      component="article"
+      aria-labelledby={headingId}
+      variant="outlined"
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        p: 1.5,
+        borderRadius: 3,
+        minWidth: 0,
+        ...(isCurrent ? { borderColor: "primary.light", boxShadow: "0 0 0 1px #6366f1", bgcolor: "rgba(238,242,255,0.4)" } : isPast ? { bgcolor: "#f8fafc" } : {}),
+      }}
+    >
+      <Stack direction="row" component="header" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+        <Typography component="h3" id={headingId} sx={{ fontSize: 16, fontWeight: 700, color: isPast ? "text.secondary" : "text.primary" }}>
           {month}월
-        </h3>
-        <div className="flex items-center gap-1.5">
+        </Typography>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
           {isCurrent && <Badge tone="brand">이번 달</Badge>}
           {total > 0 && (
-            <span className="text-xs tabular-nums text-slate-500">
+            <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
               {done}/{total}
-            </span>
+            </Typography>
           )}
-        </div>
-      </header>
+        </Stack>
+      </Stack>
 
-      <label className="sr-only" htmlFor={`${headingId}-goal`}>
-        {month}월 목표
-      </label>
-      <input
-        id={`${headingId}-goal`}
+      <InputBase
         value={plan.goal ?? ""}
-        maxLength={GOAL_MAX}
         onChange={(e) => onChange({ ...plan, goal: e.target.value })}
         placeholder="이달의 목표"
-        className="mt-2 h-8 w-full rounded-md border border-transparent bg-transparent px-1.5 text-sm font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 hover:border-slate-200 focus:border-slate-300 focus:bg-white"
+        slotProps={{ input: { maxLength: GOAL_MAX, "aria-label": `${month}월 목표` } }}
+        sx={{ ...inlineInputSx, mt: 1, fontWeight: 600, "& input::placeholder": { fontWeight: 400 } }}
       />
 
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={`${month}월 진행률`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${percent}%` }} />
-      </div>
+      <LinearProgress variant="determinate" value={percent} aria-label={`${month}월 진행률`} sx={{ mt: 0.75, height: 6, borderRadius: 3, bgcolor: "#e2e8f0" }} />
 
-      <ul className="mt-2 space-y-0.5">
+      <Box component="ul" sx={{ listStyle: "none", m: 0, mt: 1, p: 0 }}>
         {plan.items.map((item, idx) => (
-          <li key={item.id} className="group flex items-center gap-1.5">
-            <input type="checkbox" className="size-4 shrink-0 accent-brand-600" checked={item.done} onChange={(e) => onChange(updateItem(plan, item.id, { done: e.target.checked }))} aria-label={`${item.text} 완료`} />
-            <input
+          <Box
+            component="li"
+            key={item.id}
+            sx={{ display: "flex", alignItems: "center", gap: 0.25, "& .item-actions": { opacity: { xs: 1, sm: 0 } }, "&:hover .item-actions, &:focus-within .item-actions": { opacity: 1 } }}
+          >
+            <Checkbox size="small" sx={{ p: 0.5 }} checked={item.done} onChange={(e) => onChange(updateItem(plan, item.id, { done: e.target.checked }))} slotProps={{ input: { "aria-label": `${item.text} 완료` } }} />
+            <InputBase
               value={item.text}
-              maxLength={PLAN_ITEM_MAX}
               onChange={(e) => onChange(updateItem(plan, item.id, { text: e.target.value }))}
               onBlur={(e) => !e.target.value.trim() && onChange(removeItem(plan, item.id))}
-              aria-label={`${month}월 할 일 ${idx + 1}`}
-              className={`h-7 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 text-sm hover:border-slate-200 focus:border-slate-300 focus:bg-white ${item.done ? "text-slate-400 line-through" : "text-slate-700"}`}
+              slotProps={{ input: { maxLength: PLAN_ITEM_MAX, "aria-label": `${month}월 할 일 ${idx + 1}` } }}
+              sx={{ ...inlineInputSx, flex: 1, minWidth: 0, px: 0.5, ...(item.done && { color: "text.disabled", textDecoration: "line-through" }) }}
             />
-            <span className="flex shrink-0 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-              <IconButton label="위로" disabled={idx === 0} onClick={() => onChange(moveItem(plan, item.id, -1))}>
-                ↑
-              </IconButton>
-              <IconButton label="아래로" disabled={idx === plan.items.length - 1} onClick={() => onChange(moveItem(plan, item.id, 1))}>
-                ↓
-              </IconButton>
-              <IconButton label="삭제" onClick={() => onChange(removeItem(plan, item.id))}>
-                ✕
-              </IconButton>
-            </span>
-          </li>
+            <Stack direction="row" className="item-actions" sx={{ flexShrink: 0, transition: "opacity .15s" }}>
+              <SmallIcon label="위로" disabled={idx === 0} onClick={() => onChange(moveItem(plan, item.id, -1))}>
+                <ArrowUpwardIcon sx={{ fontSize: 14 }} />
+              </SmallIcon>
+              <SmallIcon label="아래로" disabled={idx === plan.items.length - 1} onClick={() => onChange(moveItem(plan, item.id, 1))}>
+                <ArrowDownwardIcon sx={{ fontSize: 14 }} />
+              </SmallIcon>
+              <SmallIcon label="삭제" onClick={() => onChange(removeItem(plan, item.id))}>
+                <CloseIcon sx={{ fontSize: 14 }} />
+              </SmallIcon>
+            </Stack>
+          </Box>
         ))}
-      </ul>
+      </Box>
 
-      <div className="mt-1 flex gap-1">
-        <label className="sr-only" htmlFor={`${headingId}-new`}>
-          {month}월 할 일 추가
-        </label>
-        <input
-          id={`${headingId}-new`}
+      <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
+        <TextField
           value={draft}
-          maxLength={PLAN_ITEM_MAX}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onDraftKey}
           placeholder="+ 할 일 추가"
-          className="h-7 min-w-0 flex-1 rounded border border-dashed border-slate-300 bg-white px-1.5 text-sm placeholder:text-slate-400"
+          fullWidth
+          slotProps={{ htmlInput: { maxLength: PLAN_ITEM_MAX, "aria-label": `${month}월 할 일 추가` } }}
+          sx={{ "& .MuiInputBase-root": { height: 30, fontSize: 14, bgcolor: "#fff" }, "& fieldset": { borderStyle: "dashed" } }}
         />
         {draft.trim() && (
-          <Button size="sm" className="h-7" onClick={add}>
+          <Button size="sm" onClick={add}>
             추가
           </Button>
         )}
-      </div>
+      </Stack>
 
       {examEvents.length > 0 && (
-        <button type="button" onClick={onFocusMonth} className="mt-2 rounded-md bg-white/70 p-1.5 text-left text-xs ring-1 ring-slate-200 hover:ring-brand-500" aria-label={`${month}월 시험·접수 일정 ${examEvents.length}건, 달력에서 보기`}>
-          <span className="font-semibold text-slate-700">시험·접수 {examEvents.length}건</span>
-          <ul className="mt-0.5 space-y-0.5">
+        <ButtonBase
+          onClick={onFocusMonth}
+          aria-label={`${month}월 시험·접수 일정 ${examEvents.length}건, 달력에서 보기`}
+          sx={{ mt: 1, p: 0.75, display: "block", textAlign: "left", borderRadius: 1.5, bgcolor: "rgba(255,255,255,0.7)", border: "1px solid #e2e8f0", fontSize: 12, "&:hover": { borderColor: "primary.light" } }}
+        >
+          <Box component="span" sx={{ fontWeight: 600, color: "#334155" }}>
+            시험·접수 {examEvents.length}건
+          </Box>
+          <Box component="ul" sx={{ listStyle: "none", m: 0, mt: 0.25, p: 0 }}>
             {examEvents.slice(0, 3).map((e) => (
-              <li key={e.id} className="flex items-center gap-1 text-slate-600">
-                <span className="inline-block size-2 shrink-0 rounded-sm" style={{ background: eventColor(e) }} aria-hidden="true" />
-                <span className="truncate">{e.title}</span>
-                <span className="ml-auto shrink-0 tabular-nums text-slate-400">{formatRange({ start: e.start, end: e.end ?? e.start })}</span>
-              </li>
+              <Box component="li" key={e.id} sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "#475569" }}>
+                <ColorDot color={eventColor(e)} size={8} />
+                <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {e.title}
+                </Box>
+                <Box component="span" sx={{ ml: "auto", flexShrink: 0, color: "text.disabled", fontVariantNumeric: "tabular-nums" }}>
+                  {formatRange({ start: e.start, end: e.end ?? e.start })}
+                </Box>
+              </Box>
             ))}
-            {examEvents.length > 3 && <li className="text-slate-400">외 {examEvents.length - 3}건 · 달력에서 보기 →</li>}
-          </ul>
-        </button>
+            {examEvents.length > 3 && (
+              <Box component="li" sx={{ color: "text.disabled" }}>
+                외 {examEvents.length - 3}건 · 달력에서 보기 →
+              </Box>
+            )}
+          </Box>
+        </ButtonBase>
       )}
 
-      <details className="mt-2 text-sm" open={!!plan.memo}>
-        <summary className="cursor-pointer text-xs text-slate-500 hover:text-slate-700">메모</summary>
-        <textarea
-          value={plan.memo ?? ""}
-          maxLength={2000}
-          rows={3}
-          onChange={(e) => onChange({ ...plan, memo: e.target.value })}
-          aria-label={`${month}월 메모`}
-          className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-sm"
-        />
-      </details>
-    </article>
+      <Box sx={{ mt: 1 }}>
+        <Link component="button" type="button" underline="hover" color="text.secondary" aria-expanded={memoOpen} onClick={() => setMemoOpen((o) => !o)} sx={{ fontSize: 12 }}>
+          메모 {memoOpen ? "▴" : "▾"}
+        </Link>
+        <Collapse in={memoOpen} unmountOnExit>
+          <TextField
+            value={plan.memo ?? ""}
+            onChange={(e) => onChange({ ...plan, memo: e.target.value })}
+            multiline
+            minRows={3}
+            fullWidth
+            slotProps={{ htmlInput: { maxLength: 2000, "aria-label": `${month}월 메모` } }}
+            sx={{ mt: 0.5, "& .MuiInputBase-root": { fontSize: 14, bgcolor: "#fff" } }}
+          />
+        </Collapse>
+      </Box>
+    </Paper>
   );
 }
 
-function IconButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: string }) {
+function SmallIcon({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="flex size-6 items-center justify-center rounded text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30">
+    <IconButton size="small" aria-label={label} title={label} disabled={disabled} onClick={onClick} sx={{ width: 24, height: 24, color: "text.disabled", "&:hover": { color: "#334155" } }}>
       {children}
-    </button>
+    </IconButton>
   );
 }
