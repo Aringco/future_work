@@ -80,7 +80,7 @@ export function ToeicSection({ bridge, onToast }: { bridge?: ExamCalendarBridge;
                 const exam = s.dates.exam?.[0].start;
                 const past = isPast(s);
                 return (
-                  <TableRow key={s.key} sx={{ "& > *": { color: past ? "text.disabled" : "#334155" } }}>
+                  <TableRow key={s.key} sx={{ "& > *": { color: past ? "text.secondary" : "#334155" } }}>
                     <TableCell component="th" scope="row" sx={{ fontWeight: 500 }}>
                       <Box sx={{ color: past ? undefined : "text.primary" }}>{s.name.replace(" TOEIC", "")}</Box>
                       <Box sx={{ mt: 0.5 }}>

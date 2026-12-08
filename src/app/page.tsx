@@ -48,7 +48,7 @@ export default function Home() {
       </Container>
 
       <Container component="footer" maxWidth="lg" sx={{ pb: 5 }}>
-        <Typography variant="caption" color="text.disabled">
+        <Typography variant="caption" color="text.secondary">
           데이터 출처: 공공데이터포털(잡알리오), 한국산업인력공단 Q-net, YBM 한국TOEIC위원회. 개인 일정·계획은 이 브라우저에만 저장됩니다.
         </Typography>
       </Container>

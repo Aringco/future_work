@@ -284,7 +284,7 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
               onChange={(e) => onChange(updateItem(plan, item.id, { text: e.target.value }))}
               onBlur={(e) => !e.target.value.trim() && onChange(removeItem(plan, item.id))}
               slotProps={{ input: { maxLength: PLAN_ITEM_MAX, "aria-label": `${month}월 할 일 ${idx + 1}` } }}
-              sx={{ ...inlineInputSx, flex: 1, minWidth: 0, px: 0.5, ...(item.done && { color: "text.disabled", textDecoration: "line-through" }) }}
+              sx={{ ...inlineInputSx, flex: 1, minWidth: 0, px: 0.5, ...(item.done && { color: "text.secondary", textDecoration: "line-through" }) }}
             />
             <Stack direction="row" className="item-actions" sx={{ flexShrink: 0, transition: "opacity .15s" }}>
               <SmallIcon label="위로" disabled={idx === 0} onClick={() => onChange(moveItem(plan, item.id, -1))}>
@@ -334,13 +334,13 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
                 <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {e.title}
                 </Box>
-                <Box component="span" sx={{ ml: "auto", flexShrink: 0, color: "text.disabled", fontVariantNumeric: "tabular-nums" }}>
+                <Box component="span" sx={{ ml: "auto", flexShrink: 0, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
                   {formatRange({ start: e.start, end: e.end ?? e.start })}
                 </Box>
               </Box>
             ))}
             {examEvents.length > 3 && (
-              <Box component="li" sx={{ color: "text.disabled" }}>
+              <Box component="li" sx={{ color: "text.secondary" }}>
                 외 {examEvents.length - 3}건 · 달력에서 보기 →
               </Box>
             )}
@@ -370,7 +370,7 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
 
 function SmallIcon({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <IconButton size="small" aria-label={label} title={label} disabled={disabled} onClick={onClick} sx={{ width: 24, height: 24, color: "text.disabled", "&:hover": { color: "#334155" } }}>
+    <IconButton size="small" aria-label={label} title={label} disabled={disabled} onClick={onClick} sx={{ width: 24, height: 24, color: "text.secondary", "&:hover": { color: "#334155" } }}>
       {children}
     </IconButton>
   );

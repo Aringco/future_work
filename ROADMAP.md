@@ -614,7 +614,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 - [x] 12개 카드 모두에서 목표·할 일 CRUD가 동작하고 새로고침 후 유지된다
 - [x] 연도를 바꾸면 해당 연도의 계획이 보인다
 - [x] 달력에 담은 시험이 해당 월 카드의 요약에 나타난다
-- [x] 내보낸 JSON을 다른 브라우저에서 가져오면 동일하게 복원된다
+- [ ] 내보낸 JSON을 다른 브라우저에서 가져오면 동일하게 복원된다 (같은 브라우저 합치기만 E2E로 확인. 배포 후 localhost → Render 이전 때 확인)
 
 **커밋**: `feat(year-plan): 12-month planner with event summary and backup`
 
@@ -630,7 +630,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 - [x] **보안**: `git grep -n -i "servicekey"` 결과가 코드의 파라미터 이름 외에 없음. `NEXT_PUBLIC_` 접두사로 키를 노출하지 않음. 외부 링크는 `rel="noopener noreferrer"`. 크롤링 텍스트는 React 텍스트로만 렌더 (`dangerouslySetInnerHTML` 금지)
 - [x] **성능**: 첫 화면에서 외부 API를 병렬 호출 (섹션별 독립 fetch). FullCalendar는 동적 import
 - [x] `npm run lint && npm run typecheck && npm run test && npm run build` 모두 통과
-- [x] `README.md`: 소개, 스크린샷 자리, 설치(`npm i`), `.env.local` 설정법 (**Decoding 키** 강조), 실행, 테스트, 토익 폴백 JSON 갱신 방법, 데이터 백업 안내 (localStorage는 브라우저별 저장)
+- [x] `README.md` (스크린샷은 배포 후 추가 예정): 소개, 설치(`npm i`), `.env.local` 설정법 (**Decoding 키** 강조), 실행, 테스트, 토익 폴백 JSON 갱신 방법, 데이터 백업 안내 (localStorage는 브라우저별 저장)
 
 **커밋 / push**: `chore: polish, a11y, docs` → push
 

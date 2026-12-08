@@ -90,7 +90,7 @@ export function CalendarSection({ events, loaded, onEdit, onDelete, onPickDate, 
               label={
                 <Box component="span" sx={{ fontSize: 14, color: "#334155" }}>
                   {SOURCE_LABEL[s]}{" "}
-                  <Box component="span" sx={{ fontSize: 12, color: "text.disabled" }}>
+                  <Box component="span" sx={{ fontSize: 12, color: "text.secondary" }}>
                     {counts[s]}
                   </Box>
                 </Box>

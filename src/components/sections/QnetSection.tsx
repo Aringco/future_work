@@ -93,7 +93,7 @@ export function QnetSection({ bridge, onToast }: { bridge?: ExamCalendarBridge; 
                     {visible.map((s) => {
                       const isPast = past.includes(s);
                       return (
-                        <TableRow key={s.key} sx={{ "& > *": { color: isPast ? "text.disabled" : "#334155" } }}>
+                        <TableRow key={s.key} sx={{ "& > *": { color: isPast ? "text.secondary" : "#334155" } }}>
                           <TableCell component="th" scope="row" sx={{ fontWeight: 500 }}>
                             <Box sx={{ color: isPast ? undefined : "text.primary" }}>{s.name}</Box>
                             <Box sx={{ mt: 0.5 }}>
@@ -136,7 +136,7 @@ export function QnetSection({ bridge, onToast }: { bridge?: ExamCalendarBridge; 
               ) : (
                 <span />
               )}
-              <Typography variant="caption" color="text.disabled">
+              <Typography variant="caption" color="text.secondary">
                 “추가”는 빈자리 추가접수 기간입니다.
               </Typography>
             </Stack>

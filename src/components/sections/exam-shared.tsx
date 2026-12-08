@@ -62,7 +62,7 @@ export function RangeCell({ ranges, extra, today }: { ranges?: DateRange[]; extr
         </Box>
       ))}
       {extra?.map((r, i) => (
-        <Box key={`x${i}`} sx={{ whiteSpace: "nowrap", fontSize: 12, fontVariantNumeric: "tabular-nums", ...(isWithin(today, r) ? { fontWeight: 600, color: "#047857" } : { color: "text.disabled" }) }}>
+        <Box key={`x${i}`} sx={{ whiteSpace: "nowrap", fontSize: 12, fontVariantNumeric: "tabular-nums", ...(isWithin(today, r) ? { fontWeight: 600, color: "#047857" } : { color: "text.secondary" }) }}>
           추가 {formatRange(r)}
         </Box>
       ))}
