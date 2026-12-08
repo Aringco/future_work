@@ -9,7 +9,7 @@ import { ToeicSection } from "@/components/sections/ToeicSection";
 import type { ExamCalendarBridge } from "@/components/sections/exam-shared";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
-import { Section } from "@/components/ui/Section";
+import { YearPlanSection } from "@/components/sections/YearPlanSection";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import { UserDataProvider, useUserData } from "@/hooks/useUserData";
 import type { JobPosting } from "@/types/job";
@@ -51,7 +51,6 @@ function DashboardSections() {
     setCalendarFocus({ date, nonce: Date.now() });
     requestAnimationFrame(() => scrollTo("calendar"));
   }, []);
-  void focusCalendar;
   // 수정 중인 이벤트가 다른 곳(다른 탭·달력)에서 삭제되면 수정 모드를 해제
   const editingEvent = editingId ? (ud.data.events.find((e) => e.id === editingId) ?? null) : null;
   useEffect(() => {
@@ -104,9 +103,7 @@ function DashboardSections() {
         }}
         onCancelEdit={() => setEditingId(null)}
       />
-      <Section id="year-plan" index={6} title="연간 월별 계획">
-        준비 중
-      </Section>
+      <YearPlanSection data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} importData={ud.importData} onToast={toast} />
     </>
   );
 }

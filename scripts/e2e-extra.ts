@@ -15,6 +15,90 @@ async function stored(page: Page) {
 export async function run(page: Page, check: Check): Promise<void> {
   await calendar(page, check);
   await eventForm(page, check);
+  await yearPlan(page, check);
+}
+
+async function yearPlan(page: Page, check: Check) {
+  const sec = page.locator("#year-plan");
+  await sec.scrollIntoViewIfNeeded();
+  const cards = sec.locator("article");
+  await cards.first().waitFor();
+  check("연간 계획: 12개월 카드", (await cards.count()) === 12);
+
+  const today = await page.evaluate(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date()));
+  const [yy, mm] = today.split("-").map(Number);
+  const curKey = today.slice(0, 7);
+  const cur = sec.locator(`article[aria-labelledby="plan-${curKey}"]`);
+  check("이번 달 강조", (await cur.textContent())?.includes("이번 달") ?? false);
+
+  // 목표 + 할 일 2개 추가 → 1개 완료 → 진행률 50%
+  await cur.getByLabel(`${mm}월 목표`).fill("E2E 목표");
+  const draft = cur.getByLabel(`${mm}월 할 일 추가`);
+  await draft.fill("할 일 A");
+  await draft.press("Enter");
+  await draft.fill("할 일 B");
+  await draft.press("Enter");
+  await cur.getByLabel("할 일 A 완료").check();
+  await page.waitForTimeout(600);
+  const bar = cur.getByRole("progressbar");
+  let plan = (await stored(page)).plans?.[curKey] as { goal?: string; items: { text: string; done: boolean }[] } | undefined;
+  check("할 일 추가·완료 → 진행률 50%", (await bar.getAttribute("aria-valuenow")) === "50" && plan?.goal === "E2E 목표" && plan.items.length === 2 && plan.items[0].done, JSON.stringify(plan));
+
+  // 순서 이동 · 삭제
+  await cur.getByRole("button", { name: "아래로" }).first().click();
+  await page.waitForTimeout(500);
+  plan = (await stored(page)).plans?.[curKey];
+  check("할 일 순서 이동", plan?.items[0].text === "할 일 B", plan?.items.map((i) => i.text).join(","));
+  await cur.getByRole("button", { name: "삭제" }).first().click();
+  await page.waitForTimeout(500);
+  plan = (await stored(page)).plans?.[curKey];
+  check("할 일 삭제", plan?.items.length === 1 && plan.items[0].text === "할 일 A");
+
+  // 시험·접수 요약 → 달력 이동 (담아 둔 토익 접수·시험이 있는 달)
+  const events = (await stored(page)).events as { title: string; start: string; category: string }[];
+  const exam = events.find((e) => e.category === "exam" && e.start.startsWith(String(yy)));
+  if (exam) {
+    const m = Number(exam.start.slice(5, 7));
+    const summary = sec.locator(`article[aria-labelledby="plan-${exam.start.slice(0, 7)}"]`).getByRole("button", { name: /시험·접수 일정 \d+건/ });
+    check("월 카드에 시험·접수 요약", (await summary.count()) === 1);
+    await summary.click();
+    await page.waitForTimeout(800);
+    const title = await page.locator("#calendar .fc-toolbar-title").textContent();
+    check("요약 클릭 → 달력 해당 월로 이동", !!title?.includes(`${yy}년 ${m}월`), title ?? "");
+  } else {
+    check("월 카드에 시험·접수 요약", false, "올해 담은 시험 일정 없음");
+  }
+
+  // JSON 내보내기
+  await sec.scrollIntoViewIfNeeded();
+  const [download] = await Promise.all([page.waitForEvent("download"), sec.getByRole("button", { name: "JSON 내보내기" }).click()]);
+  const name = download.suggestedFilename();
+  check("JSON 내보내기", /^career-dashboard-\d{8}\.json$/.test(name), name);
+
+  // JSON 가져오기(합치기)
+  const before = ((await stored(page)).events as unknown[]).length;
+  const now = new Date().toISOString();
+  const backup = {
+    version: 1,
+    events: [{ id: "e2e-import-1", title: "E2E 가져온 일정", start: `${yy}-12-30`, category: "etc", source: "manual", createdAt: now, updatedAt: now }],
+    plans: {},
+    seenJobIds: [],
+    exportedAt: now,
+  };
+  await sec.locator('input[type="file"]').setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ timeout: 5000 }).catch(() => {});
+  const hasDialog = await dialog.isVisible().catch(() => false);
+  if (hasDialog) await dialog.getByRole("button", { name: "합치기" }).click();
+  await page.waitForTimeout(600);
+  const after = (await stored(page)).events as { id: string }[];
+  check("JSON 가져오기(합치기)", hasDialog && after.length === before + 1 && after.some((e) => e.id === "e2e-import-1"), `${before}→${after.length}`);
+
+  // 연도 이동 (올해 ±1)
+  await sec.getByRole("button", { name: "다음 연도" }).click();
+  check("다음 연도 이동", (await sec.textContent())?.includes(`${yy + 1}년`) ?? false);
+  check("+1년 이후는 이동 불가", await sec.getByRole("button", { name: "다음 연도" }).isDisabled());
+  await sec.getByRole("button", { name: "이전 연도" }).click();
 }
 
 async function eventForm(page: Page, check: Check) {
