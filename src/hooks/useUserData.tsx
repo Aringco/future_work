@@ -15,7 +15,7 @@ import { createSupabaseRepo } from "@/lib/sync/supabase-repo";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { JobPosting } from "@/types/job";
 import type { JobScheduleItem } from "@/lib/job-schedule";
-import type { MonthlyPlan, QnetFavorite, UserData, UserEvent } from "@/types/user-data";
+import type { FootprintRecord, MonthlyPlan, QnetFavorite, SpacePrefs, UserData, UserEvent } from "@/types/user-data";
 
 /**
  * 계정 동기화 상태.
@@ -42,6 +42,12 @@ export interface UserDataApi {
 
   upsertEvent: (e: UserEvent) => void;
   removeEvent: (id: string) => void;
+  /** 여러 일정 한 번에 삭제 (관련 일정 일괄 삭제) */
+  removeEvents: (ids: string[]) => void;
+  /** 내 발자취 기록 저장(null이면 삭제). removeIds가 있으면 그 일정도 달력에서 함께 지운다 */
+  setRecord: (key: string, rec: FootprintRecord | null, removeIds?: string[]) => void;
+  /** 내 공간 슬라이드 설정 */
+  setSpace: (space: SpacePrefs) => void;
   addExam: (s: ExamSchedule, kinds: ExamDateKind[]) => { added: number; skipped: number };
   removeExam: (scheduleKey: string) => number;
   addedKinds: (scheduleKey: string) => ReadonlySet<ExamDateKind>;
@@ -365,6 +371,12 @@ export function UserDataProvider({ children, store: injected, repo: injectedRepo
       initialSeenJobIds,
       upsertEvent: (e) => apply(ops.upsertEvent(dataRef.current, e)),
       removeEvent: (id) => apply(ops.removeEvent(dataRef.current, id)),
+      removeEvents: (ids) => apply(ops.removeEvents(dataRef.current, ids)),
+      setRecord: (key, rec, removeIds) => {
+        const next = ops.setRecord(dataRef.current, key, rec);
+        apply(removeIds?.length ? ops.removeEvents(next, removeIds) : next);
+      },
+      setSpace: (space) => apply({ ...dataRef.current, space }),
       addExam: (s, kinds) => {
         const r = ops.addExam(dataRef.current, s, kinds);
         apply(r.data);

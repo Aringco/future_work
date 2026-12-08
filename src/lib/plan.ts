@@ -57,7 +57,7 @@ export function jobTargets(job: Pick<JobPosting, "id" | "institution" | "title">
 }
 
 export function isEmptyPlan(p: MonthlyPlan): boolean {
-  return !p.goal?.trim() && p.items.length === 0 && !p.memo?.trim() && !p.targets?.length;
+  return !p.goal?.trim() && !p.goals?.length && p.items.length === 0 && !p.memo?.trim() && !p.targets?.length;
 }
 
 export const PLAN_ITEM_MAX = 500;
@@ -102,6 +102,13 @@ export function progress(p: MonthlyPlan): { done: number; total: number; percent
   const total = p.items.length;
   const done = p.items.filter((i) => i.done).length;
   return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
+}
+
+/** 해당 월에 걸치는 모든 일정 (시작일 순) — 이번 달 계획이 달력과 같은 일정을 보여 주도록 */
+export function monthEvents(events: UserEvent[], month: string): UserEvent[] {
+  return events
+    .filter((e) => overlapsMonth({ start: e.start, end: e.end ?? e.start }, month))
+    .sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
 }
 
 /** 해당 월에 걸치는 시험·접수 일정 (시작일 순) */

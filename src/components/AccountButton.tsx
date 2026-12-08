@@ -4,6 +4,7 @@ import LoginIcon from "@mui/icons-material/Login";
 import LogoutIcon from "@mui/icons-material/Logout";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
 import SpaceDashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
+import TimelineIcon from "@mui/icons-material/Timeline";
 import SyncIcon from "@mui/icons-material/Sync";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -161,6 +162,12 @@ export function AccountButton() {
             <SpaceDashboardIcon fontSize="small" />
           </ListItemIcon>
           내 공간
+        </MenuItem>
+        <MenuItem component={NextLink} href="/footprints" onClick={close}>
+          <ListItemIcon>
+            <TimelineIcon fontSize="small" />
+          </ListItemIcon>
+          내 발자취
         </MenuItem>
         {user && (
           <MenuItem

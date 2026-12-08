@@ -1,4 +1,5 @@
 import type { MonthlyPlan, UserData } from "@/types/user-data";
+import { capRecords } from "./operations";
 import { MAX_SEEN_JOBS, migrate } from "./schema";
 
 export function backupFileName(today: string): string {
@@ -17,6 +18,12 @@ export function parseBackup(text: string): UserData {
   } catch {
     throw new Error("JSON 파일이 아닙니다.");
   }
+  // 내보낼 때 붙인 시각은 데이터가 아니다
+  if (raw && typeof raw === "object" && "exportedAt" in raw) {
+    const { exportedAt: _drop, ...rest } = raw as Record<string, unknown>;
+    void _drop;
+    raw = rest;
+  }
   try {
     return migrate(raw);
   } catch {
@@ -28,8 +35,13 @@ function mergePlan(a: MonthlyPlan, b: MonthlyPlan): MonthlyPlan {
   const ids = new Set(a.items.map((i) => i.id));
   const targetIds = new Set((a.targets ?? []).map((t) => `${t.key}|${t.date}|${t.text}`));
   const targets = [...(a.targets ?? []), ...(b.targets ?? []).filter((t) => !targetIds.has(`${t.key}|${t.date}|${t.text}`))];
+  const goalIds = new Set((a.goals ?? []).map((g) => g.id));
+  const goals = [...(a.goals ?? []), ...(b.goals ?? []).filter((g) => !goalIds.has(g.id))];
   return {
+    ...b,
+    ...a,
     goal: a.goal?.trim() ? a.goal : b.goal,
+    ...(goals.length ? { goals } : {}),
     items: [...a.items, ...b.items.filter((i) => !ids.has(i.id))],
     memo: a.memo?.trim() ? a.memo : b.memo,
     ...(targets.length ? { targets: targets.sort((x, y) => x.date.localeCompare(y.date)) } : {}),
@@ -49,6 +61,9 @@ export function mergeUserData(base: UserData, incoming: UserData): UserData {
   // 관심 종목·어학 시험 설정은 기존 값이 없을 때만 가져온 값을 쓴다
   const savedQnetFilters = base.savedQnetFilters ?? incoming.savedQnetFilters;
   const savedLangTests = base.savedLangTests ?? incoming.savedLangTests;
+  // 슬라이드 설정은 기존 값 우선, 발자취 기록은 같은 묶음이면 기존 기록 우선
+  const space = base.space ?? incoming.space;
+  const records = base.records || incoming.records ? capRecords({ ...incoming.records, ...base.records }) : undefined;
   return {
     ...base,
     events,
@@ -56,5 +71,7 @@ export function mergeUserData(base: UserData, incoming: UserData): UserData {
     seenJobIds: seen.length > MAX_SEEN_JOBS ? seen.slice(seen.length - MAX_SEEN_JOBS) : seen,
     ...(savedQnetFilters ? { savedQnetFilters } : {}),
     ...(savedLangTests ? { savedLangTests } : {}),
+    ...(space ? { space } : {}),
+    ...(records ? { records } : {}),
   };
 }

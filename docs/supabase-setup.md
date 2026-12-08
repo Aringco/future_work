@@ -1,6 +1,6 @@
 # Google 로그인·계정 동기화 설정 (Supabase)
 
-로그인하면 달력·연간 계획·관심 종목이 Supabase(Postgres)에 저장되어 여러 기기에서 같은 내용을 봅니다.
+로그인하면 달력·연간 계획·관심 종목·내 발자취 기록·내 공간 화면 설정이 Supabase(Postgres)에 저장되어 여러 기기에서 같은 내용을 봅니다.
 아래 설정을 하지 않으면 로그인 메뉴가 보이지 않고, **내 공간에 담기 →**가 브라우저 localStorage에 바로 저장합니다.
 
 준비물: Supabase 계정, Google Cloud 계정, 앱 주소 (로컬 `http://localhost:3000`, 배포 `https://<서비스>.onrender.com`)

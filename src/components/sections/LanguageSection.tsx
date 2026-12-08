@@ -205,7 +205,7 @@ function LanguageBody({ bridge, onToast, selected: saved, onSelectedChange }: La
         <Box component="span" sx={{ fontWeight: 600 }}>
           자동으로 가져오지 않는 시험
         </Box>{" "}
-        — ⑤ 일정 추가에서 직접 입력할 수 있습니다.
+        — 내 공간의 일정 추가에서 직접 입력할 수 있습니다.
         <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
           {LANG_UNAVAILABLE.map((u) => (
             <li key={u.name}>

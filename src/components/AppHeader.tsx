@@ -16,6 +16,7 @@ const NAV = [
   { href: "/#qnet", label: "자격사항" },
   { href: "/#toeic", label: "어학자격" },
   { href: "/my", label: "내 공간", page: true },
+  { href: "/footprints", label: "내 발자취", page: true },
 ];
 
 /** 상단 바 (모든 페이지 공통) */

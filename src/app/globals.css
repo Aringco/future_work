@@ -44,6 +44,13 @@
   --badge-sky-fg: #0369a1;
   --badge-violet-bg: #f5f3ff;
   --badge-violet-fg: #6d28d9;
+  /* 차트 분류 색 (순서 고정, 색약 검증: dataviz validate_palette — 라이트는 대비가 낮아 이름·수치를 항상 함께 표시) */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-track: #e2e8f0;
 }
 
 html.dark {
@@ -86,6 +93,12 @@ html.dark {
   --badge-sky-fg: #7dd3fc;
   --badge-violet-bg: rgba(139, 92, 246, 0.2);
   --badge-violet-fg: #c4b5fd;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-track: #2a3650;
 }
 
 html {

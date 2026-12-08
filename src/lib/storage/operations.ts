@@ -1,13 +1,13 @@
 /**
  * 사용자 데이터 변경 연산 (순수 함수). 항상 새 객체를 돌려주고, 변화가 없으면 원래 객체를 그대로 돌려준다.
  */
-import { examSourceKey, examToUserEvents } from "@/lib/calendar/to-events";
+import { examSourceKey, examToUserEvents, scheduleKeyOf } from "@/lib/calendar/to-events";
 import { jobScheduleItems, type JobScheduleItem, type JobStageKind } from "@/lib/job-schedule";
 import { examTargets, isEmptyPlan, jobTargetKey, jobTargets } from "@/lib/plan";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { JobPosting } from "@/types/job";
-import type { EventCategory, MonthlyPlan, PlanTarget, UserData, UserEvent } from "@/types/user-data";
-import { MAX_SEEN_JOBS } from "./schema";
+import type { EventCategory, FootprintRecord, MonthlyPlan, PlanTarget, UserData, UserEvent } from "@/types/user-data";
+import { MAX_RECORDS, MAX_SEEN_JOBS } from "./schema";
 
 export function upsertEvent(d: UserData, e: UserEvent): UserData {
   const i = d.events.findIndex((x) => x.id === e.id);
@@ -16,8 +16,53 @@ export function upsertEvent(d: UserData, e: UserEvent): UserData {
 }
 
 export function removeEvent(d: UserData, id: string): UserData {
-  if (!d.events.some((e) => e.id === id)) return d;
-  return pruneTargets({ ...d, events: d.events.filter((e) => e.id !== id) });
+  return removeEvents(d, [id]);
+}
+
+/** 여러 일정 삭제 (연결된 월 목표도 함께 정리) */
+export function removeEvents(d: UserData, ids: Iterable<string>): UserData {
+  const drop = new Set(ids);
+  if (!d.events.some((e) => drop.has(e.id))) return d;
+  return pruneTargets({ ...d, events: d.events.filter((e) => !drop.has(e.id)) });
+}
+
+/**
+ * 일정 묶음 키: 같은 시험 회차("toeic:2026-12-13", "qnet:…") · 같은 채용공고("job:{id}")의 일정은 같은 키.
+ * 직접 입력한 일정은 하나씩 "manual:{id}".
+ */
+export function groupKeyOf(e: Pick<UserEvent, "id" | "sourceKey">): string {
+  const k = e.sourceKey ?? "";
+  const exam = scheduleKeyOf(k);
+  if (exam) return exam;
+  const job = /^(job:[^:]+):/.exec(k);
+  if (job) return job[1];
+  return `manual:${e.id}`;
+}
+
+/** 같은 묶음의 일정 (시작일 순) */
+export function relatedEvents(d: UserData, id: string): UserEvent[] {
+  const e = d.events.find((x) => x.id === id);
+  if (!e) return [];
+  const key = groupKeyOf(e);
+  return d.events.filter((x) => groupKeyOf(x) === key).sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
+}
+
+/** 발자취 기록 저장(null이면 삭제). 최대 MAX_RECORDS개 — 넘치면 날짜가 오래된 기록부터 뺀다 */
+export function setRecord(d: UserData, key: string, rec: FootprintRecord | null): UserData {
+  const records = { ...d.records };
+  if (rec) records[key] = rec;
+  else {
+    if (!d.records || !(key in d.records)) return d;
+    delete records[key];
+  }
+  return { ...d, records: capRecords(records) };
+}
+
+export function capRecords(records: Record<string, FootprintRecord>): Record<string, FootprintRecord> {
+  const keys = Object.keys(records);
+  if (keys.length <= MAX_RECORDS) return records;
+  const keep = keys.sort((a, b) => records[b].date.localeCompare(records[a].date)).slice(0, MAX_RECORDS);
+  return Object.fromEntries(keep.map((k) => [k, records[k]]));
 }
 
 /** 시험 일정 담기 + 시험일이 있는 달의 목표로 추가. 같은 sourceKey가 이미 있으면 건너뛴다 (중복 방지) */
@@ -145,10 +190,14 @@ export function addTargets(d: UserData, targets: PlanTarget[]): UserData {
   return plans === d.plans ? d : { ...d, plans };
 }
 
-/** 연결된 이벤트가 하나도 남지 않은 목표를 지운다 (목표만 남은 달은 통째로 삭제) */
+/**
+ * 연결된 일정이 없는 목표를 지운다 (목표만 남은 달은 통째로 삭제).
+ * 목표는 같은 묶음 키의 일정 중 목표 날짜가 들어 있는 일정에 연결된다 — 예) "토익 585회 응시"는 시험일 일정.
+ * 그래서 시험일 일정만 지워도 그 목표가 함께 사라진다 (접수·발표 일정이 남아 있어도).
+ */
 export function pruneTargets(d: UserData): UserData {
-  const prefixes = d.events.map((e) => e.sourceKey).filter((k): k is string => !!k);
-  const alive = (t: PlanTarget) => prefixes.some((k) => k.startsWith(`${t.key}:`));
+  const linked = d.events.filter((e) => !!e.sourceKey);
+  const alive = (t: PlanTarget) => linked.some((e) => e.sourceKey!.startsWith(`${t.key}:`) && e.start <= t.date && t.date <= (e.end ?? e.start));
   let changed = false;
   const plans: Record<string, MonthlyPlan> = {};
   for (const [month, plan] of Object.entries(d.plans)) {

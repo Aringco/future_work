@@ -210,7 +210,7 @@ function QnetBody({ bridge, onToast, favorites, onFavoritesChange }: QnetSection
               </Link>
             </Box>
           ))}
-          <Box sx={{ mt: 0.5, color: "text.secondary" }}>일정은 아래 ⑤ 일정 추가에서 직접 입력할 수 있습니다.</Box>
+          <Box sx={{ mt: 0.5, color: "text.secondary" }}>일정은 아래 내 공간의 일정 추가에서 직접 입력할 수 있습니다.</Box>
         </Alert>
       )}
 

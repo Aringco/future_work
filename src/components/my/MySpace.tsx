@@ -9,9 +9,10 @@ import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SYNC_LABEL, UserAvatar, useSignOutFlow } from "@/components/AccountButton";
-import { CalendarSection } from "@/components/sections/CalendarSection";
+import { SpaceDeck, type Slide } from "@/components/my/SpaceDeck";
+import { CalendarSection, EventDetailModal, UpcomingSection } from "@/components/sections/CalendarSection";
 import { EventFormSection } from "@/components/sections/EventFormSection";
 import { BackupControls, ThisMonthPlan, YearPlanSection } from "@/components/sections/YearPlanSection";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -24,6 +25,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { useUserData, type SyncState } from "@/hooks/useUserData";
 import { formatYmdKo, timeKST, todayKST } from "@/lib/date";
+import { relatedEvents } from "@/lib/storage/operations";
+import type { EventSource } from "@/types/user-data";
 
 const SYNC_TONE: Record<SyncState["status"], BadgeTone> = { off: "neutral", syncing: "sky", synced: "green", pending: "amber", error: "red" };
 
@@ -37,7 +40,7 @@ function formatSyncedAt(iso: string | null): string {
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 /**
- * 내 공간: 계정 · [달력 | 이번 달 계획] · (전체 보기) 연간 계획 · 일정 추가 · 데이터 관리.
+ * 내 공간: 계정 · 슬라이드(내 일정 / 이번 달 계획·일정 추가 / 연간 월별 계획) · 데이터 관리(항상 아래).
  * 로그인 기능이 설정되어 있으면 로그인해야 쓸 수 있고, 설정되지 않았으면 이 브라우저 데이터로 동작한다.
  */
 export function MySpace() {
@@ -72,14 +75,15 @@ export function MySpace() {
   );
 }
 
-function LoginGate() {
+/** 로그인 안내 (내 공간·내 발자취 공통). next: 로그인 후 돌아올 주소 */
+export function LoginGate({ next = "/my" }: { next?: string }) {
   const auth = useAuth();
   const cart = useCart();
   return (
     <Section id="account" title="로그인이 필요합니다">
       <Stack spacing={1.5} sx={{ alignItems: "flex-start" }}>
         <Typography variant="body2">
-          내 공간(시험 일정 달력·연간 월별 계획)은 Google 계정에 저장됩니다. 로그인하면 다른 PC나 휴대폰에서도 같은 내용을 볼 수 있습니다.
+          내 공간(내 일정 달력·월별 계획)과 내 발자취는 Google 계정에 저장됩니다. 로그인하면 다른 PC나 휴대폰에서도 같은 내용을 볼 수 있습니다.
         </Typography>
         {cart.items.length > 0 && (
           <Typography variant="body2">
@@ -90,7 +94,7 @@ function LoginGate() {
           variant="primary"
           onClick={() => {
             if (cart.items.length) cart.commit();
-            else void auth.signInWithGoogle("/my");
+            else void auth.signInWithGoogle(next);
           }}
         >
           Google로 로그인
@@ -160,41 +164,144 @@ function AccountBar() {
   );
 }
 
-/** 달력(왼쪽) | 이번 달 계획(오른쪽) → (전체 보기) 연간 계획 → 일정 추가 */
+const SLIDE_IDS = ["schedule", "plan", "year"] as const;
+const SLIDE_TITLE: Record<(typeof SLIDE_IDS)[number], string> = { schedule: "내 일정", plan: "이번 달 계획 · 일정 추가", year: "연간 월별 계획" };
+
+/** 두 칸 (좁은 화면에서는 위아래) */
+const twoCols = (left: string, right: string) => ({ display: "grid", gap: 3, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: `minmax(0, ${left}) minmax(0, ${right})` } }) as const;
+
+/**
+ * 슬라이드: ① 내 일정 [달력 | 다가오는 일정] ② [이번 달 계획 | 일정 추가] ③ 연간 월별 계획.
+ * 기능을 더하면 SLIDE_IDS와 slides에 한 장씩 추가한다 (설정·첫 화면은 id로 저장).
+ */
 function Workspace() {
   const ud = useUserData();
   const toast = useToast();
-  const thisMonth = todayKST().slice(0, 7);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [prefill, setPrefill] = useState<{ date: string; nonce: number } | null>(null);
   const [calendarFocus, setCalendarFocus] = useState<{ date: string; nonce: number } | null>(null);
-  const [showYear, setShowYear] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hiddenSources, setHiddenSources] = useState<Set<EventSource>>(new Set());
 
-  const startEdit = useCallback((id: string) => {
-    setEditingId(id);
-    requestAnimationFrame(() => scrollTo("add-event"));
+  // ── 슬라이드 설정 (계정에 저장) ──
+  const prefs = ud.data.space ?? {};
+  const known = (id: string | undefined): id is string => !!id && (SLIDE_IDS as readonly string[]).includes(id);
+  const hiddenKey = (prefs.hidden ?? []).join(",");
+  const visibleBase = useMemo(() => {
+    const saved = SLIDE_IDS.filter((id) => !hiddenKey.split(",").includes(id));
+    return saved.length ? saved : [...SLIDE_IDS];
+  }, [hiddenKey]);
+  const home = known(prefs.home) && visibleBase.includes(prefs.home as (typeof SLIDE_IDS)[number]) ? prefs.home : visibleBase[0];
+  // 숨긴 화면으로 가야 하는 동작(예: 날짜 눌러 일정 추가)이면 이번 방문 동안만 잠깐 보인다
+  const [forced, setForced] = useState<string[]>([]);
+  const visible = SLIDE_IDS.filter((id) => visibleBase.includes(id) || forced.includes(id));
+  const [active, setActive] = useState<string | null>(null);
+  const navigated = useRef(false);
+
+  // 처음 열 때 첫 화면 (로그인했으면 계정 데이터를 받은 뒤 한 번 더 — 그 사이 직접 옮겼으면 그대로)
+  useEffect(() => {
+    if (ud.loaded && active === null) setActive(home);
+  }, [ud.loaded, active, home]);
+  useEffect(() => {
+    if (ud.syncReady && !navigated.current) setActive(home);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 계정 데이터를 받은 시점에만
+  }, [ud.syncReady]);
+  const current = active && visible.includes(active as (typeof SLIDE_IDS)[number]) ? active : home;
+
+  const choose = useCallback((id: string) => {
+    navigated.current = true;
+    setActive(id);
   }, []);
-  const pickDate = useCallback((date: string) => {
-    setEditingId(null);
-    setPrefill({ date, nonce: Date.now() });
-    requestAnimationFrame(() => scrollTo("add-event"));
-  }, []);
-  const focusCalendar = useCallback((date: string) => {
-    setCalendarFocus({ date, nonce: Date.now() });
-    requestAnimationFrame(() => scrollTo("calendar"));
-  }, []);
-  const toggleYear = () => {
-    const next = !showYear;
-    setShowYear(next);
-    if (next) requestAnimationFrame(() => scrollTo("year-plan"));
-  };
+  /** 다른 슬라이드의 섹션으로 이동 (슬라이드를 먼저 바꾸고, 그려진 뒤 스크롤) */
+  const goTo = useCallback(
+    (id: string, sectionId?: string) => {
+      if (!visibleBase.includes(id as (typeof SLIDE_IDS)[number])) setForced((f) => (f.includes(id) ? f : [...f, id]));
+      choose(id);
+      if (sectionId) requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(sectionId)));
+    },
+    [visibleBase, choose],
+  );
+  const setPrefs = (next: { home?: string; hidden?: string[] }) => ud.setSpace({ ...prefs, ...next });
+
+  const startEdit = useCallback(
+    (id: string) => {
+      setEditingId(id);
+      goTo("plan", "add-event");
+    },
+    [goTo],
+  );
+  const pickDate = useCallback(
+    (date: string) => {
+      setEditingId(null);
+      setPrefill({ date, nonce: Date.now() });
+      goTo("plan", "add-event");
+    },
+    [goTo],
+  );
+  const focusCalendar = useCallback(
+    (date: string) => {
+      setCalendarFocus({ date, nonce: Date.now() });
+      goTo("schedule", "calendar");
+    },
+    [goTo],
+  );
+  const toggleSource = useCallback(
+    (src: EventSource) =>
+      setHiddenSources((prev) => {
+        const next = new Set(prev);
+        if (next.has(src)) next.delete(src);
+        else next.add(src);
+        return next;
+      }),
+    [],
+  );
 
   // 수정 중인 이벤트가 다른 곳(다른 탭·달력)에서 삭제되면 수정 모드를 해제
   const editingEvent = editingId ? (ud.data.events.find((e) => e.id === editingId) ?? null) : null;
   useEffect(() => {
     if (editingId && ud.loaded && !editingEvent) setEditingId(null);
   }, [editingId, editingEvent, ud.loaded]);
+  const selected = selectedId ? (ud.data.events.find((e) => e.id === selectedId) ?? null) : null;
+  const related = useMemo(() => (selectedId ? relatedEvents(ud.data, selectedId) : []), [ud.data, selectedId]);
+
+  const slides: Slide[] = [
+    {
+      id: "schedule",
+      title: SLIDE_TITLE.schedule,
+      content: (
+        <Box sx={twoCols("7fr", "5fr")}>
+          <CalendarSection events={ud.data.events} loaded={ud.loaded} hidden={hiddenSources} onToggleSource={toggleSource} onSelect={setSelectedId} onPickDate={pickDate} focus={calendarFocus} />
+          <UpcomingSection events={ud.data.events} loaded={ud.loaded} hidden={hiddenSources} onSelect={setSelectedId} />
+        </Box>
+      ),
+    },
+    {
+      id: "plan",
+      title: SLIDE_TITLE.plan,
+      content: (
+        <Box sx={twoCols("1fr", "1fr")}>
+          <ThisMonthPlan data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} onShowYear={() => goTo("year", "year-plan")} />
+          <EventFormSection
+            editing={editingEvent}
+            prefill={prefill}
+            onSave={(e, mode) => {
+              ud.upsertEvent(e);
+              setEditingId(null);
+              setCalendarFocus({ date: e.start, nonce: Date.now() }); // 달력을 해당 월로 (이동은 하지 않음)
+              toast(mode === "edit" ? "일정을 수정했습니다." : "달력에 일정을 추가했습니다.");
+            }}
+            onCancelEdit={() => setEditingId(null)}
+          />
+        </Box>
+      ),
+    },
+    {
+      id: "year",
+      title: SLIDE_TITLE.year,
+      content: <YearPlanSection data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} />,
+    },
+  ];
 
   return (
     <>
@@ -208,31 +315,34 @@ function Workspace() {
           </Stack>
         </Notice>
       )}
-      <Box sx={{ display: "grid", gap: 3, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 7fr) minmax(0, 5fr)" } }}>
-        <CalendarSection
-          events={ud.data.events}
-          loaded={ud.loaded}
-          onEdit={startEdit}
-          onDelete={(id) => {
-            ud.removeEvent(id);
-            toast("일정을 삭제했습니다.");
+      {!ud.loaded ? (
+        <Skeleton variant="rounded" height={480} />
+      ) : (
+        <SpaceDeck
+          slides={slides}
+          visible={visible}
+          active={current}
+          onActive={choose}
+          home={home}
+          onHome={(id) => {
+            setPrefs({ home: id });
+            toast(`내 공간에 들어오면 "${SLIDE_TITLE[id as (typeof SLIDE_IDS)[number]]}" 화면이 먼저 보입니다.`);
           }}
-          onPickDate={pickDate}
-          focus={calendarFocus}
+          onVisibleChange={(next) => {
+            setForced((f) => f.filter((id) => next.includes(id)));
+            setPrefs({ hidden: SLIDE_IDS.filter((id) => !next.includes(id)) });
+          }}
         />
-        <ThisMonthPlan data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} expanded={showYear} onToggleExpanded={toggleYear} />
-      </Box>
-      {showYear && <YearPlanSection data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} hideMonth={thisMonth} />}
-      <EventFormSection
-        editing={editingEvent}
-        prefill={prefill}
-        onSave={(e, mode) => {
-          ud.upsertEvent(e);
-          setEditingId(null);
-          setCalendarFocus({ date: e.start, nonce: Date.now() }); // 달력을 해당 월로 (스크롤은 하지 않음)
-          toast(mode === "edit" ? "일정을 수정했습니다." : "달력에 일정을 추가했습니다.");
+      )}
+      <EventDetailModal
+        event={selected}
+        related={related}
+        onClose={() => setSelectedId(null)}
+        onEdit={startEdit}
+        onDelete={(ids) => {
+          ud.removeEvents(ids);
+          toast(ids.length > 1 ? `관련 일정 ${ids.length}개를 삭제했습니다. 연결된 월 목표도 함께 지웠습니다.` : "일정을 삭제했습니다.");
         }}
-        onCancelEdit={() => setEditingId(null)}
       />
     </>
   );

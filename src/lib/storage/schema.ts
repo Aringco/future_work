@@ -5,6 +5,10 @@ import type { UserData } from "@/types/user-data";
 export const STORAGE_KEY = "career-dashboard:v1";
 export const CORRUPT_PREFIX = "career-dashboard:corrupt:";
 export const MAX_SEEN_JOBS = 2000;
+/** 내 발자취 기록 최대 개수 · 소감·사유 길이 (계정 데이터 1MB 제한 안에 들도록) */
+export const MAX_RECORDS = 400;
+export const NOTE_MAX = 1000;
+export const REASON_MAX = 200;
 
 const ymd = z.string().refine(isYmd, "YYYY-MM-DD 형식이 아닙니다");
 
@@ -36,14 +40,38 @@ const planTargetSchema = z.object({
   source: z.enum(["qnet", "toeic", "job"]),
 });
 
-const monthlyPlanSchema = z.object({
+// looseObject: 나중에 생길 필드를 예전 화면(열려 있던 탭)이 지우지 않도록 모르는 키도 그대로 둔다
+const monthlyPlanSchema = z.looseObject({
   goal: z.string().max(200).optional(),
+  goals: z.array(planItemSchema).max(30).optional(),
   items: z.array(planItemSchema).default([]),
   memo: z.string().max(2000).optional(),
   targets: z.array(planTargetSchema).optional(),
 });
 
-export const userDataSchema = z.object({
+const stageRecordSchema = z.object({
+  attended: z.boolean().optional(),
+  reason: z.string().max(REASON_MAX).optional(),
+  result: z.enum(["pass", "fail"]).optional(),
+});
+
+const footprintRecordSchema = z.object({
+  kind: z.enum(["cert", "lang", "job", "manual"]),
+  title: z.string().min(1).max(200),
+  date: ymd,
+  layout: z.enum(["single", "double"]).optional(),
+  test: z.string().max(40).optional(),
+  applied: z.boolean().optional(),
+  stages: z.record(z.string().regex(/^[a-z0-9]{1,20}$/), stageRecordSchema).optional(),
+  score: z.number().min(0).max(100000).optional(),
+  maxScore: z.number().positive().max(100000).optional(),
+  category: z.enum(["exam", "registration", "result", "study", "job", "etc"]).optional(),
+  done: z.boolean().optional(),
+  note: z.string().max(NOTE_MAX).optional(),
+  updatedAt: z.string(),
+});
+
+export const userDataSchema = z.looseObject({
   version: z.literal(1),
   events: z.array(userEventSchema).default([]),
   plans: z.record(z.string().regex(/^\d{4}-\d{2}$/), monthlyPlanSchema).default({}),
@@ -61,6 +89,16 @@ export const userDataSchema = z.object({
         .max(10)
         .optional(),
     })
+    .optional(),
+  space: z
+    .object({
+      home: z.string().max(40).optional(),
+      hidden: z.array(z.string().max(40)).max(30).optional(),
+    })
+    .optional(),
+  records: z
+    .record(z.string().min(1).max(300), footprintRecordSchema)
+    .refine((r) => Object.keys(r).length <= MAX_RECORDS, "기록이 너무 많습니다")
     .optional(),
 });
 

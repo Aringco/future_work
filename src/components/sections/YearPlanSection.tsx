@@ -26,9 +26,9 @@ import { Modal } from "@/components/ui/Modal";
 import { Section } from "@/components/ui/Section";
 import { eventColor } from "@/lib/calendar/to-events";
 import { formatRange, todayKST } from "@/lib/date";
-import { addItem, emptyPlan, GOAL_MAX, monthExamEvents, monthKeyOf, moveItem, PLAN_ITEM_MAX, progress, removeItem, updateItem } from "@/lib/plan";
+import { addItem, emptyPlan, GOAL_MAX, monthEvents, monthKeyOf, moveItem, PLAN_ITEM_MAX, progress, removeItem, updateItem } from "@/lib/plan";
 import { backupFileName, parseBackup, serializeBackup } from "@/lib/storage/backup";
-import type { MonthlyPlan, UserData, UserEvent } from "@/types/user-data";
+import type { MonthlyPlan, PlanItem, UserData, UserEvent } from "@/types/user-data";
 import { ColorDot } from "./CalendarSection";
 
 export interface YearPlanSectionProps {
@@ -54,7 +54,7 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, hideMonth
     <Section
       id="year-plan"
       title="연간 월별 계획"
-      description="내 공간에 담은 시험·채용 일정이 해당 달의 목표로 자동으로 들어갑니다 · 할 일과 진행률 · 입력하면 자동 저장"
+      description="담은 시험·채용 일정이 해당 달의 목표로 자동으로 들어가고, 달력에서 지우면 함께 사라집니다 · 입력하면 자동 저장"
       actions={
         <Stack direction="row" role="group" aria-label="연도 선택" sx={{ alignItems: "center" }}>
           <IconButton size="small" aria-label="이전 연도" onClick={() => setYear((y) => y - 1)} disabled={year <= thisYear - 1}>
@@ -79,7 +79,7 @@ export function YearPlanSection({ data, loaded, setPlan, onFocusMonth, hideMonth
         <Box sx={GRID}>
           {MONTHS.map((m) => {
             const key = monthKeyOf(year, m);
-            if (key === hideMonth) {
+            if (hideMonth && key === hideMonth) {
               return (
                 <Paper key={key} variant="outlined" sx={{ p: 2, borderRadius: 2, borderStyle: "dashed", borderColor: "primary.main", display: "flex", flexDirection: "column", justifyContent: "center", gap: 0.5, minHeight: 120 }}>
                   <Typography sx={{ fontWeight: 700 }}>{m}월 · 이번 달</Typography>
@@ -115,13 +115,12 @@ export interface ThisMonthPlanProps {
   loaded: boolean;
   setPlan: (month: string, plan: MonthlyPlan) => void;
   onFocusMonth: (firstDay: string) => void;
-  /** 연간 계획(전체 보기)이 펼쳐져 있는지 */
-  expanded: boolean;
-  onToggleExpanded: () => void;
+  /** 연간 월별 계획 보기 (슬라이드 이동) */
+  onShowYear: () => void;
 }
 
-/** 이번 달 계획만 (내 공간 오른쪽). [전체 보기]로 아래에 12개월 계획을 펼친다 */
-export function ThisMonthPlan({ data, loaded, setPlan, onFocusMonth, expanded, onToggleExpanded }: ThisMonthPlanProps) {
+/** 이번 달 계획만. [연간 계획 보기]로 연간 월별 계획 슬라이드로 간다 */
+export function ThisMonthPlan({ data, loaded, setPlan, onFocusMonth, onShowYear }: ThisMonthPlanProps) {
   const today = todayKST();
   const key = today.slice(0, 7);
   const month = Number(key.slice(5, 7));
@@ -129,10 +128,10 @@ export function ThisMonthPlan({ data, loaded, setPlan, onFocusMonth, expanded, o
     <Section
       id="this-month"
       title={`이번 달 계획 (${month}월)`}
-      description="담은 일정은 목표(🚩)로 자동 표시 · 할 일과 진행률"
+      description="담은 일정은 목표(🚩)로 자동 표시 · 달력에서 지우면 함께 사라집니다"
       actions={
-        <Button size="sm" onClick={onToggleExpanded} aria-expanded={expanded} aria-controls="year-plan">
-          {expanded ? "전체 접기" : "전체 보기"}
+        <Button size="sm" onClick={onShowYear}>
+          연간 계획 보기 →
         </Button>
       }
     >
@@ -284,9 +283,23 @@ const inlineInputSx = {
 
 function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange, onFocusMonth, onFocusDate }: MonthCardProps) {
   const [draft, setDraft] = useState("");
+  const [goalDraft, setGoalDraft] = useState("");
   const [memoOpen, setMemoOpen] = useState(!!plan.memo);
   const { done, total, percent } = progress(plan);
-  const examEvents = useMemo(() => monthExamEvents(events, monthKey), [events, monthKey]);
+  const monthList = useMemo(() => monthEvents(events, monthKey), [events, monthKey]);
+  const goals = goalsOf(plan);
+  // 예전 형식(goal 한 줄)은 처음 고칠 때 목록으로 옮긴다
+  const setGoals = (next: PlanItem[]) => {
+    const { goal: _legacy, ...rest } = plan;
+    void _legacy;
+    onChange({ ...rest, goals: next });
+  };
+  const addGoal = () => {
+    const t = goalDraft.trim().slice(0, GOAL_MAX);
+    if (!t) return;
+    setGoals([...goals, { id: crypto.randomUUID(), text: t, done: false }]);
+    setGoalDraft("");
+  };
   const headingId = `plan-${monthKey}`;
 
   const add = () => {
@@ -351,13 +364,46 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
         </Box>
       )}
 
-      <InputBase
-        value={plan.goal ?? ""}
-        onChange={(e) => onChange({ ...plan, goal: e.target.value })}
-        placeholder={plan.targets?.length ? "목표 직접 입력" : "이달의 목표"}
-        slotProps={{ input: { maxLength: GOAL_MAX, "aria-label": `${month}월 목표` } }}
-        sx={{ ...inlineInputSx, mt: 1, fontWeight: 600, "& input::placeholder": { fontWeight: 400 } }}
-      />
+      {goals.length > 0 && (
+        <Box component="ul" aria-label={`${month}월 직접 입력한 목표`} sx={{ listStyle: "none", m: 0, mt: 0.5, p: 0, display: "grid", gap: 0.25 }}>
+          {goals.map((g, idx) => (
+            <Box component="li" key={g.id} sx={{ display: "flex", alignItems: "center", gap: 0.25, "& .item-actions": { opacity: { xs: 1, sm: 0 } }, "&:hover .item-actions, &:focus-within .item-actions": { opacity: 1 } }}>
+              <FlagIcon aria-hidden="true" sx={{ fontSize: 14, ml: 0.75, color: "primary.main", flexShrink: 0 }} />
+              <InputBase
+                value={g.text}
+                onChange={(e) => setGoals(goals.map((x) => (x.id === g.id ? { ...x, text: e.target.value.slice(0, GOAL_MAX) } : x)))}
+                onBlur={(e) => !e.target.value.trim() && setGoals(goals.filter((x) => x.id !== g.id))}
+                slotProps={{ input: { maxLength: GOAL_MAX, "aria-label": `${month}월 목표 ${idx + 1}` } }}
+                sx={{ ...inlineInputSx, flex: 1, minWidth: 0, fontWeight: 600 }}
+              />
+              <Box className="item-actions" sx={{ flexShrink: 0, transition: "opacity .15s" }}>
+                <SmallIcon label={`목표 ${g.text} 삭제`} onClick={() => setGoals(goals.filter((x) => x.id !== g.id))}>
+                  <CloseIcon sx={{ fontSize: 14 }} />
+                </SmallIcon>
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      )}
+      <Stack direction="row" spacing={0.5} sx={{ mt: 0.75 }}>
+        <TextField
+          value={goalDraft}
+          onChange={(e) => setGoalDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              addGoal();
+            }
+          }}
+          placeholder="🚩 목표 입력"
+          fullWidth
+          slotProps={{ htmlInput: { maxLength: GOAL_MAX, "aria-label": `${month}월 목표 입력` } }}
+          sx={{ "& .MuiInputBase-root": { height: 30, fontSize: 14, fontWeight: 600, bgcolor: "background.paper" } }}
+        />
+        <Button size="sm" onClick={addGoal} disabled={!goalDraft.trim()} aria-label={`${month}월 목표 추가`}>
+          추가
+        </Button>
+      </Stack>
 
       <LinearProgress variant="determinate" value={percent} aria-label={`${month}월 진행률`} sx={{ mt: 0.75, height: 6, borderRadius: 3, bgcolor: "var(--app-border)" }} />
 
@@ -408,17 +454,17 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
         )}
       </Stack>
 
-      {examEvents.length > 0 && (
+      {monthList.length > 0 && (
         <ButtonBase
           onClick={onFocusMonth}
-          aria-label={`${month}월 시험·접수 일정 ${examEvents.length}건, 달력에서 보기`}
+          aria-label={`${month}월 일정 ${monthList.length}건, 달력에서 보기`}
           sx={{ mt: 1, p: 0.75, display: "block", textAlign: "left", borderRadius: 1.5, bgcolor: "background.paper", border: "1px solid var(--app-border)", fontSize: 12, "&:hover": { borderColor: "primary.light" } }}
         >
           <Box component="span" sx={{ fontWeight: 600, color: "var(--app-text)" }}>
-            시험·접수 {examEvents.length}건
+            이달 일정 {monthList.length}건
           </Box>
           <Box component="ul" sx={{ listStyle: "none", m: 0, mt: 0.25, p: 0 }}>
-            {examEvents.slice(0, 3).map((e) => (
+            {monthList.slice(0, 3).map((e) => (
               <Box component="li" key={e.id} sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "var(--app-text-muted)" }}>
                 <ColorDot color={eventColor(e)} size={8} />
                 <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -429,9 +475,9 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
                 </Box>
               </Box>
             ))}
-            {examEvents.length > 3 && (
+            {monthList.length > 3 && (
               <Box component="li" sx={{ color: "text.secondary" }}>
-                외 {examEvents.length - 3}건 · 달력에서 보기 →
+                외 {monthList.length - 3}건 · 달력에서 보기 →
               </Box>
             )}
           </Box>
@@ -456,6 +502,13 @@ function MonthCard({ month, monthKey, isCurrent, isPast, plan, events, onChange,
       </Box>
     </Paper>
   );
+}
+
+/** 직접 입력한 목표 목록 (예전 형식의 goal 한 줄도 목록 첫 줄로) */
+function goalsOf(plan: MonthlyPlan): PlanItem[] {
+  if (plan.goals) return plan.goals;
+  const legacy = plan.goal?.trim();
+  return legacy ? [{ id: "goal-legacy", text: legacy, done: false }] : [];
 }
 
 function SmallIcon({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {

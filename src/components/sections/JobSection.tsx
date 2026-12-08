@@ -245,6 +245,8 @@ function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProp
   );
 }
 
+const JOB_MODAL_WIDTH = 780;
+
 function JobDetailModal({
   job,
   today,
@@ -271,7 +273,9 @@ function JobDetailModal({
       open={!!job}
       title="채용공고 상세"
       onClose={onClose}
-      maxWidth={preview ? "xl" : "sm"}
+      maxWidth={preview ? "xl" : "md"}
+      // 기본 상세 창은 sm(600px)의 1.3배
+      paperMaxWidth={preview ? undefined : JOB_MODAL_WIDTH}
       footer={
         <>
           {pick !== undefined && onToggle && (

@@ -7,7 +7,8 @@
  *
  * 확인 항목: 메인 ①②③ + 담을 항목 막대, 접기/펼치기와 카드 로딩, 카드 담기(선택)·해제,
  *            [내 공간에 담기 →]로 달력·연간 계획 목표에 들어가는지(로그인 기능 미설정 = 이 브라우저 저장),
- *            공고 첨부문서, Q-net 종목 검색, 내 공간(/my)의 달력|이번 달 계획·전체 보기·일정 추가,
+ *            공고 첨부문서, Q-net 종목 검색, 내 공간(/my) 슬라이드(내 일정·이번 달 계획/일정 추가·연간 계획, 첫 화면·보일 화면),
+ *            관련 일정 일괄 삭제, 내 발자취(/footprints) 기록·이후 일정 삭제·보관함,
  *            새로고침 유지, 콘솔 오류/하이드레이션 경고 없음
  * 채용공고·Q-net 카드는 .env.local의 공공데이터포털 키가 있어야 나온다 (어학은 키 없이 동작)
  */
@@ -285,11 +286,14 @@ async function main() {
     check("내 공간에 담기 → 자격 회차 + 시험 달 목표", s.events.some((e) => e.source === "qnet") && qTargets.length >= 1, qTargets.map((t) => `${t.date.slice(0, 7)} ${t.text}`).join(", "));
   }
   check("담은 뒤 담을 항목 비움", (await cartKeys(page)).length === 0);
-  const myIds = await page.locator("main section[id]").evaluateAll((els) => els.map((e) => e.id));
-  check("내 공간: 달력 | 이번 달 계획 → 일정 추가 → 데이터 관리", JSON.stringify(myIds) === JSON.stringify(["calendar", "this-month", "add-event", "data"]), myIds.join(","));
+  const tabs = (await page.getByRole("tab").allTextContents()).map((t) => t.replace(/^\d+/, "").trim());
+  check("내 공간: 슬라이드 3장 (내 일정 · 이번 달 계획·일정 추가 · 연간 월별 계획)", JSON.stringify(tabs) === JSON.stringify(["내 일정", "이번 달 계획 · 일정 추가", "연간 월별 계획"]), tabs.join(" | "));
+  check("처음 화면은 내 일정", (await page.locator("[role=tabpanel][data-active=true]").getAttribute("data-slide")) === "schedule");
   const calBox = await page.locator("#calendar").boundingBox();
-  const planBox = await page.locator("#this-month").boundingBox();
-  check("달력은 왼쪽, 이번 달 계획은 오른쪽", !!calBox && !!planBox && calBox.x < planBox.x && Math.abs(calBox.y - planBox.y) < 5);
+  const upBox = await page.locator("#upcoming").boundingBox();
+  check("달력은 왼쪽, 다가오는 일정은 오른쪽", !!calBox && !!upBox && calBox.x < upBox.x && Math.abs(calBox.y - upBox.y) < 5);
+  const order = await page.locator("main").evaluate((m) => [...m.querySelectorAll("#space-deck, #data")].map((e) => e.id));
+  check("데이터 관리는 슬라이드 아래에 따로", JSON.stringify(order) === JSON.stringify(["space-deck", "data"]), order.join(","));
 
   // 메인으로 돌아가면 담은 카드는 '내 공간에 담김'
   await page.getByRole("link", { name: "어학자격" }).click();
