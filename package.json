@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "probe": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/probe-apis.ts"
+    "probe": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/probe-apis.ts",
+    "toeic:fallback": "cross-env NODE_USE_SYSTEM_CA=1 tsx scripts/make-toeic-fallback.ts"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.22",

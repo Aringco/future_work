@@ -1,0 +1,436 @@
+{
+  "updatedAt": "2026-12-08",
+  "source": "https://exam.toeic.co.kr/receipt/examSchList.php",
+  "note": "크롤링 실패 시 표시되는 수동 데이터. npm run toeic:fallback 으로 갱신하고 공식 사이트와 대조할 것.",
+  "items": [
+    {
+      "key": "toeic:2026-12-13",
+      "source": "toeic",
+      "name": "제585회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2026-12-13",
+            "end": "2026-12-13"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2026-10-26",
+            "end": "2026-11-30"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2026-12-02",
+            "end": "2026-12-10"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2026-12-22",
+            "end": "2026-12-22"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2026-12-27",
+      "source": "toeic",
+      "name": "제586회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2026-12-27",
+            "end": "2026-12-27"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2026-11-09",
+            "end": "2026-12-14"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2026-12-16",
+            "end": "2026-12-23"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-01-06",
+            "end": "2027-01-06"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-01-16",
+      "source": "toeic",
+      "name": "제587회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-01-16",
+            "end": "2027-01-16"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2026-11-30",
+            "end": "2027-01-04"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-01-06",
+            "end": "2027-01-13"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-01-26",
+            "end": "2027-01-26"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-01-31",
+      "source": "toeic",
+      "name": "제588회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-01-31",
+            "end": "2027-01-31"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2026-12-14",
+            "end": "2027-01-18"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-01-20",
+            "end": "2027-01-28"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-02-09",
+            "end": "2027-02-09"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-02-14",
+      "source": "toeic",
+      "name": "제589회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-02-14",
+            "end": "2027-02-14"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2026-12-28",
+            "end": "2027-02-01"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-02-03",
+            "end": "2027-02-11"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-02-25",
+            "end": "2027-02-25"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-02-21",
+      "source": "toeic",
+      "name": "제590회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-02-21",
+            "end": "2027-02-21"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2027-01-04",
+            "end": "2027-02-08"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-02-10",
+            "end": "2027-02-18"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-03-02",
+            "end": "2027-03-02"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-02-28",
+      "source": "toeic",
+      "name": "제591회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-02-28",
+            "end": "2027-02-28"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2027-01-11",
+            "end": "2027-02-15"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-02-17",
+            "end": "2027-02-25"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-03-09",
+            "end": "2027-03-09"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-03-14",
+      "source": "toeic",
+      "name": "제592회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-03-14",
+            "end": "2027-03-14"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2027-01-25",
+            "end": "2027-03-01"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-03-03",
+            "end": "2027-03-11"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-03-23",
+            "end": "2027-03-23"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-03-28",
+      "source": "toeic",
+      "name": "제593회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-03-28",
+            "end": "2027-03-28"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2027-02-08",
+            "end": "2027-03-15"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-03-17",
+            "end": "2027-03-25"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-04-06",
+            "end": "2027-04-06"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-04-11",
+      "source": "toeic",
+      "name": "제594회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-04-11",
+            "end": "2027-04-11"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2027-02-22",
+            "end": "2027-03-29"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-03-31",
+            "end": "2027-04-08"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-04-20",
+            "end": "2027-04-20"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-04-25",
+      "source": "toeic",
+      "name": "제595회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-04-25",
+            "end": "2027-04-25"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2027-03-08",
+            "end": "2027-04-12"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-04-14",
+            "end": "2027-04-22"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-05-04",
+            "end": "2027-05-04"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-05-09",
+      "source": "toeic",
+      "name": "제596회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-05-09",
+            "end": "2027-05-09"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2027-03-22",
+            "end": "2027-04-26"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-04-28",
+            "end": "2027-05-06"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-05-18",
+            "end": "2027-05-18"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    },
+    {
+      "key": "toeic:2027-05-30",
+      "source": "toeic",
+      "name": "제597회 TOEIC",
+      "category": "TOEIC 정기시험",
+      "dates": {
+        "exam": [
+          {
+            "start": "2027-05-30",
+            "end": "2027-05-30"
+          }
+        ],
+        "registration": [
+          {
+            "start": "2027-04-12",
+            "end": "2027-05-17"
+          }
+        ],
+        "additionalRegistration": [
+          {
+            "start": "2027-05-19",
+            "end": "2027-05-27"
+          }
+        ],
+        "scoreRelease": [
+          {
+            "start": "2027-06-08",
+            "end": "2027-06-08"
+          }
+        ]
+      },
+      "examTime": "09:20"
+    }
+  ]
+}
