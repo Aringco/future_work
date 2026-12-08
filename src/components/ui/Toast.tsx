@@ -13,7 +13,7 @@ interface ToastItem {
 
 const ToastContext = createContext<(message: string, tone?: Tone) => void>(() => {});
 
-/** 화면 하단 알림 (최대 3개, 3.5초 후 사라짐) */
+/** 화면 상단 알림 (상단 내비게이션 바로 아래, 최신 것이 맨 위. 최대 3개, 3.5초 후 사라짐) */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
@@ -27,14 +27,38 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <Stack aria-live="polite" role="status" spacing={1} sx={{ pointerEvents: "none", position: "fixed", insetInline: 0, bottom: 16, zIndex: (t) => t.zIndex.snackbar, alignItems: "center", px: 2 }}>
-        {items.map((t) => (
+      <Stack
+        aria-live="polite"
+        role="status"
+        spacing={1}
+        sx={{
+          pointerEvents: "none",
+          position: "fixed",
+          insetInline: 0,
+          // 상단 고정 내비게이션(56px) 바로 아래
+          top: 68,
+          zIndex: (t) => t.zIndex.snackbar,
+          alignItems: "center",
+          px: 2,
+          "@keyframes toast-in": { from: { opacity: 0, transform: "translateY(-8px)" }, to: { opacity: 1, transform: "none" } },
+        }}
+      >
+        {[...items].reverse().map((t) => (
           <Alert
             key={t.id}
             icon={false}
             variant="filled"
             severity={t.tone === "error" ? "error" : "info"}
-            sx={{ pointerEvents: "auto", maxWidth: 448, py: 0.25, fontWeight: 500, boxShadow: 6, ...(t.tone === "info" && { bgcolor: "var(--app-toast-info)" }) }}
+            sx={{
+              pointerEvents: "auto",
+              maxWidth: 448,
+              py: 0.25,
+              fontWeight: 500,
+              boxShadow: 6,
+              animation: "toast-in .18s ease-out",
+              "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+              ...(t.tone === "info" && { bgcolor: "var(--app-toast-info)" }),
+            }}
           >
             {t.message}
           </Alert>
