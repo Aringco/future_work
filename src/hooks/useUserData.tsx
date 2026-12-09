@@ -15,7 +15,8 @@ import { createSupabaseRepo } from "@/lib/sync/supabase-repo";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { JobPosting } from "@/types/job";
 import type { JobScheduleItem } from "@/lib/job-schedule";
-import type { FootprintRecord, MonthlyPlan, QnetFavorite, SpacePrefs, UserData, UserEvent } from "@/types/user-data";
+import { capResume, isEmptyResume } from "@/lib/resume";
+import type { FootprintRecord, MonthlyPlan, QnetFavorite, Resume, SpacePrefs, UserData, UserEvent } from "@/types/user-data";
 
 /**
  * 계정 동기화 상태.
@@ -48,6 +49,8 @@ export interface UserDataApi {
   setRecord: (key: string, rec: FootprintRecord | null, removeIds?: string[]) => void;
   /** 내 공간 슬라이드 설정 */
   setSpace: (space: SpacePrefs) => void;
+  /** 입사지원 정보 저장 (모두 비면 필드를 지운다) */
+  setResume: (resume: Resume) => void;
   addExam: (s: ExamSchedule, kinds: ExamDateKind[]) => { added: number; skipped: number };
   removeExam: (scheduleKey: string) => number;
   addedKinds: (scheduleKey: string) => ReadonlySet<ExamDateKind>;
@@ -377,6 +380,11 @@ export function UserDataProvider({ children, store: injected, repo: injectedRepo
         apply(removeIds?.length ? ops.removeEvents(next, removeIds) : next);
       },
       setSpace: (space) => apply({ ...dataRef.current, space }),
+      setResume: (resume) => {
+        const { resume: _old, ...rest } = dataRef.current;
+        void _old;
+        apply(isEmptyResume(resume) ? rest : { ...rest, resume: capResume(resume) });
+      },
       addExam: (s, kinds) => {
         const r = ops.addExam(dataRef.current, s, kinds);
         apply(r.data);

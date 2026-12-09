@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isYmd } from "@/lib/date";
+import { RESUME_LIMITS, RESUME_LONG_MAX, RESUME_SHORT_MAX } from "@/lib/resume";
 import type { UserData } from "@/types/user-data";
 
 export const STORAGE_KEY = "career-dashboard:v1";
@@ -71,6 +72,68 @@ const footprintRecordSchema = z.object({
   updatedAt: z.string(),
 });
 
+// ── 입사지원 정보 (모든 칸 선택: 입력 중인 빈 줄도 저장된다) ──
+const ym = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "YYYY-MM 형식이 아닙니다");
+const short = z.string().max(RESUME_SHORT_MAX);
+const long = z.string().max(RESUME_LONG_MAX);
+const rowId = z.string().min(1).max(64);
+const list = <T extends z.ZodType>(row: T, max: number) => z.array(row).max(max).optional();
+
+export const resumeSchema = z.object({
+  certs: list(
+    z.object({ id: rowId, kind: short.optional(), name: short, issuer: short.optional(), date: ymd.optional(), number: short.optional() }),
+    RESUME_LIMITS.certs,
+  ),
+  schools: list(
+    z.object({
+      id: rowId,
+      level: short.optional(),
+      status: short.optional(),
+      start: ym.optional(),
+      end: ym.optional(),
+      major: short.optional(),
+      minor: short.optional(),
+      gpa: z.number().min(0).max(100).optional(),
+      gpaMax: z.number().positive().max(100).optional(),
+    }),
+    RESUME_LIMITS.schools,
+  ),
+  courses: list(
+    z.object({ id: rowId, name: short, credits: z.number().min(0).max(30).optional(), grade: z.string().max(10).optional(), content: long.optional() }),
+    RESUME_LIMITS.courses,
+  ),
+  trainings: list(
+    z.object({
+      id: rowId,
+      name: short,
+      org: short.optional(),
+      start: ymd.optional(),
+      end: ymd.optional(),
+      hours: z.number().min(0).max(10000).optional(),
+      content: long.optional(),
+    }),
+    RESUME_LIMITS.trainings,
+  ),
+  experiences: list(
+    z.object({ id: rowId, org: short, role: short.optional(), start: ym.optional(), end: ym.optional(), content: long.optional() }),
+    RESUME_LIMITS.experiences,
+  ),
+  careers: list(
+    z.object({
+      id: rowId,
+      org: short,
+      dept: short.optional(),
+      position: short.optional(),
+      type: short.optional(),
+      start: ymd.optional(),
+      end: ymd.optional(),
+      current: z.boolean().optional(),
+      duty: long.optional(),
+    }),
+    RESUME_LIMITS.careers,
+  ),
+});
+
 export const userDataSchema = z.looseObject({
   version: z.literal(1),
   events: z.array(userEventSchema).default([]),
@@ -100,6 +163,7 @@ export const userDataSchema = z.looseObject({
     .record(z.string().min(1).max(300), footprintRecordSchema)
     .refine((r) => Object.keys(r).length <= MAX_RECORDS, "기록이 너무 많습니다")
     .optional(),
+  resume: resumeSchema.optional(),
 });
 
 export function emptyUserData(): UserData {

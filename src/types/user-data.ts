@@ -59,6 +59,120 @@ export interface UserData {
   space?: SpacePrefs;
   /** 내 발자취: 마감된 일정 묶음(시험 회차·채용공고·직접 입력 일정)별 기록. 키는 footprint 묶음 키 */
   records?: Record<string, FootprintRecord>;
+  /** 입사지원 정보: 공공기관 입사지원서(NCS 기반)에 옮겨 적을 자격·학력·교육·경험·경력 */
+  resume?: Resume;
+}
+
+/**
+ * 입사지원 정보. 블라인드 채용 지원서처럼 학교명·성명 등 인적사항은 받지 않는다.
+ * 날짜: YYYY-MM-DD, 년월: YYYY-MM. 비어 있는 칸은 생략(빈 문자열 대신 undefined)이 원칙이나 입력 중에는 빈 문자열도 허용한다.
+ */
+export interface Resume {
+  /** 자격사항 */
+  certs?: ResumeCert[];
+  /** 학교성적 · 학력 */
+  schools?: ResumeSchool[];
+  /** 학교성적 · 학교교육(직무 관련 교과목) */
+  courses?: ResumeCourse[];
+  /** 직업교육 */
+  trainings?: ResumeTraining[];
+  /** 경험사항 */
+  experiences?: ResumeExperience[];
+  /** 경력사항 */
+  careers?: ResumeCareer[];
+}
+
+export interface ResumeCert {
+  id: string;
+  /** 자격 구분 (config의 CERT_KINDS) */
+  kind?: string;
+  /** 자격증명 */
+  name: string;
+  /** 발급기관 */
+  issuer?: string;
+  /** 취득일자 YYYY-MM-DD */
+  date?: string;
+  /** 자격번호(자격증 번호) — 일부 기관이 진위 확인용으로 받는다 */
+  number?: string;
+}
+
+export interface ResumeSchool {
+  id: string;
+  /** 학력 구분 (고등학교·전문대학·대학교·대학원 석사·박사) */
+  level?: string;
+  /** 졸업 구분 (졸업·졸업예정·재학·휴학·수료·중퇴) */
+  status?: string;
+  /** 입학년월 YYYY-MM */
+  start?: string;
+  /** 졸업(예정)년월 YYYY-MM */
+  end?: string;
+  /** 전공 */
+  major?: string;
+  /** 부·복수전공 */
+  minor?: string;
+  /** 평점 */
+  gpa?: number;
+  /** 만점 (4.5 · 4.3 · 4.0 · 100) */
+  gpaMax?: number;
+}
+
+export interface ResumeCourse {
+  id: string;
+  /** 교과목명 (성적증명서의 이름 그대로) */
+  name: string;
+  /** 이수학점 */
+  credits?: number;
+  /** 성적 (A+ … F, P) */
+  grade?: string;
+  /** 주요 내용 */
+  content?: string;
+}
+
+export interface ResumeTraining {
+  id: string;
+  /** 교육과정명 */
+  name: string;
+  /** 교육기관 */
+  org?: string;
+  /** 교육기간 YYYY-MM-DD */
+  start?: string;
+  end?: string;
+  /** 교육시간 (시간) */
+  hours?: number;
+  /** 주요 내용 */
+  content?: string;
+}
+
+export interface ResumeExperience {
+  id: string;
+  /** 소속조직 */
+  org: string;
+  /** 역할 */
+  role?: string;
+  /** 활동기간 YYYY-MM */
+  start?: string;
+  end?: string;
+  /** 활동내용 */
+  content?: string;
+}
+
+export interface ResumeCareer {
+  id: string;
+  /** 기관명 */
+  org: string;
+  /** 부서명 */
+  dept?: string;
+  /** 직위·직급 */
+  position?: string;
+  /** 고용형태 (정규직·계약직·인턴 …) */
+  type?: string;
+  /** 근무기간 YYYY-MM-DD (current면 end 없음) */
+  start?: string;
+  end?: string;
+  /** 재직 중 */
+  current?: boolean;
+  /** 담당업무 */
+  duty?: string;
 }
 
 export interface SpacePrefs {

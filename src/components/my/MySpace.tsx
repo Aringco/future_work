@@ -9,8 +9,11 @@ import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SYNC_LABEL, UserAvatar, useSignOutFlow } from "@/components/AccountButton";
+import { FootprintsBody } from "@/components/footprints/Footprints";
+import { ResumeSlide } from "@/components/my/ResumeSlide";
 import { SpaceDeck, type Slide } from "@/components/my/SpaceDeck";
 import { EventDetailModal, ScheduleSection } from "@/components/sections/CalendarSection";
 import { EventFormSection } from "@/components/sections/EventFormSection";
@@ -23,8 +26,10 @@ import { Section } from "@/components/ui/Section";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
+import { usePendingFootprints } from "@/hooks/usePendingFootprints";
 import { useUserData, type SyncState } from "@/hooks/useUserData";
 import { formatYmdKo, timeKST, todayKST } from "@/lib/date";
+import { resumeRowCount } from "@/lib/resume";
 import { relatedEvents } from "@/lib/storage/operations";
 import type { EventSource } from "@/types/user-data";
 
@@ -40,7 +45,8 @@ function formatSyncedAt(iso: string | null): string {
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 /**
- * 내 공간: 계정 · 슬라이드(내 일정: 달력·다가오는 일정·일정 추가 / 월별 계획: 이번 달·연간) · 데이터 관리(항상 아래).
+ * 내 공간: 계정 · 슬라이드(내 일정: 달력·다가오는 일정·일정 추가 / 월별 계획: 이번 달·연간 / 내 발자취 / 입사지원 정보) · 데이터 관리(항상 아래).
+ * 주소의 ?slide=footprints 처럼 슬라이드를 골라 열 수 있다 (예전 /footprints 주소가 이리로 온다).
  * 로그인 기능이 설정되어 있으면 로그인해야 쓸 수 있고, 설정되지 않았으면 이 브라우저 데이터로 동작한다.
  */
 export function MySpace() {
@@ -54,7 +60,7 @@ export function MySpace() {
           내 공간
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          담은 시험·채용 일정을 달력과 월별 계획으로 관리합니다.{" "}
+          담은 시험·채용 일정을 달력과 월별 계획으로 관리하고, 지난 일정은 내 발자취에 기록하며, 입사지원서에 쓸 자격·학력·교육·경험·경력을 정리합니다.{" "}
           <Link component={NextLink} href="/">
             일정 더 담으러 가기
           </Link>
@@ -75,7 +81,7 @@ export function MySpace() {
   );
 }
 
-/** 로그인 안내 (내 공간·내 발자취 공통). next: 로그인 후 돌아올 주소 */
+/** 로그인 안내. next: 로그인 후 돌아올 주소 */
 export function LoginGate({ next = "/my" }: { next?: string }) {
   const auth = useAuth();
   const cart = useCart();
@@ -83,7 +89,7 @@ export function LoginGate({ next = "/my" }: { next?: string }) {
     <Section id="account" title="로그인이 필요합니다">
       <Stack spacing={1.5} sx={{ alignItems: "flex-start" }}>
         <Typography variant="body2">
-          내 공간(내 일정 달력·월별 계획)과 내 발자취는 Google 계정에 저장됩니다. 로그인하면 다른 PC나 휴대폰에서도 같은 내용을 볼 수 있습니다.
+          내 공간(내 일정 달력·월별 계획·내 발자취·입사지원 정보)은 Google 계정에 저장됩니다. 로그인하면 다른 PC나 휴대폰에서도 같은 내용을 볼 수 있습니다.
         </Typography>
         {cart.items.length > 0 && (
           <Typography variant="body2">
@@ -166,14 +172,15 @@ function AccountBar() {
 
 /**
  * 슬라이드 id. 예전 세 장(schedule·plan·year) 중 "year"는 "plan"에 합쳐졌다.
- * 저장된 설정의 "year"는 아래 LEGACY로 "plan"으로 읽는다.
+ * 저장된 설정의 "year"는 아래 LEGACY로 "plan"으로 읽는다. 새로 생긴 장은 숨긴 목록에 없으므로 처음엔 보인다.
  */
-const SLIDE_IDS = ["schedule", "plan"] as const;
-const SLIDE_TITLE: Record<(typeof SLIDE_IDS)[number], string> = { schedule: "내 일정", plan: "월별 계획" };
+const SLIDE_IDS = ["schedule", "plan", "footprints", "resume"] as const;
+const SLIDE_TITLE: Record<(typeof SLIDE_IDS)[number], string> = { schedule: "내 일정", plan: "월별 계획", footprints: "내 발자취", resume: "입사지원 정보" };
 const LEGACY: Record<string, (typeof SLIDE_IDS)[number]> = { year: "plan" };
 
 /**
- * 슬라이드: ① 내 일정 [달력 | 다가오는 일정] + 아래 일정 추가 ② 월별 계획: 이번 달 계획 + 아래 연간 월별 계획.
+ * 슬라이드: ① 내 일정 [달력 | 다가오는 일정] + 아래 일정 추가 ② 월별 계획: 이번 달 계획 + 아래 연간 월별 계획
+ * ③ 내 발자취: 기록할 일정·보관함·그래프 (기록할 일정이 있으면 이름 옆 빨간 배지) ④ 입사지원 정보: 자격·학교성적·직업교육·경험·경력.
  * 기능을 더하면 SLIDE_IDS와 slides에 한 장씩 추가한다 (설정·첫 화면은 id로 저장).
  */
 function Workspace() {
@@ -228,6 +235,16 @@ function Workspace() {
     [visibleBase, choose],
   );
   const setPrefs = (next: { home?: string; hidden?: string[] }) => ud.setSpace({ ...prefs, ...next });
+
+  // 주소로 고른 슬라이드 (?slide=footprints): 이번 방문에만 열고 첫 화면 설정은 그대로. 연 뒤 주소에서 뺀다
+  const slideParam = useSearchParams().get("slide");
+  useEffect(() => {
+    if (!ud.loaded || !slideParam) return;
+    if (known(slideParam)) goTo(slideParam);
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 주소가 바뀔 때만
+  }, [ud.loaded, slideParam]);
+  const pending = usePendingFootprints();
 
   const startEdit = useCallback(
     (id: string) => {
@@ -300,6 +317,22 @@ function Workspace() {
           <YearPlanSection data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} />
         </Stack>
       ),
+    },
+    {
+      id: "footprints",
+      title: SLIDE_TITLE.footprints,
+      badge: pending,
+      badgeLabel: `기록할 일정 ${pending}건`,
+      content: (
+        <Stack spacing={3}>
+          <FootprintsBody />
+        </Stack>
+      ),
+    },
+    {
+      id: "resume",
+      title: SLIDE_TITLE.resume,
+      content: <ResumeSlide resume={ud.data.resume ?? {}} setResume={ud.setResume} />,
     },
   ];
 
@@ -394,7 +427,7 @@ function DataSection() {
         }
       >
         <Typography variant="body2">
-          담은 일정 {ud.data.events.length}개와 연간 계획, 관심 종목 설정을 지웁니다.
+          담은 일정 {ud.data.events.length}개와 연간 계획, 내 발자취 기록 {Object.keys(ud.data.records ?? {}).length}개, 입사지원 정보 {resumeRowCount(ud.data.resume)}줄, 관심 종목 설정을 지웁니다.
           {loggedIn ? " 계정에 저장된 데이터도 지워져 다른 기기에서도 사라집니다." : ""} 되돌릴 수 없으니 필요하면 먼저 JSON 내보내기로 백업하세요.
         </Typography>
       </Modal>

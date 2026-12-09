@@ -3,7 +3,6 @@
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
@@ -11,16 +10,13 @@ import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import NextLink from "next/link";
 import { useMemo, useState } from "react";
-import { LoginGate } from "@/components/my/MySpace";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Feedback";
 import { Modal } from "@/components/ui/Modal";
 import { Section } from "@/components/ui/Section";
 import { useToast } from "@/components/ui/Toast";
-import { useAuth } from "@/hooks/useAuth";
 import { useUserData } from "@/hooks/useUserData";
 import { formatYmdKo, todayKST } from "@/lib/date";
 import {
@@ -51,30 +47,9 @@ const KIND_TONE: Record<FootprintKind, BadgeTone> = { cert: "violet", lang: "sky
 const SHARE_COLOR = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
 /**
- * 내 발자취: 마감된 일정을 모아 응시·결과·점수·소감을 기록하고(보관함), 기록으로 도전 현황을 그래프로 본다.
- * 내 공간과 같은 데이터(계정 동기화)를 쓴다.
+ * 내 발자취 (내 공간의 슬라이드): 마감된 일정을 모아 응시·결과·점수·소감을 기록하고(보관함), 기록으로 도전 현황을 그래프로 본다.
+ * 내 공간과 같은 데이터(계정 동기화)를 쓴다. 로그인 안내는 내 공간이 맡는다.
  */
-export function Footprints() {
-  const auth = useAuth();
-  const gated = auth.configured && auth.ready && !auth.user;
-  return (
-    <Stack spacing={3}>
-      <Box>
-        <Typography component="h1" sx={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em" }}>
-          내 발자취
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          지난 일정에 응시 여부·결과·소감을 남기면 보관함에 쌓이고, 내가 얼마나 도전했는지 그래프로 보여 줍니다.{" "}
-          <Link component={NextLink} href="/my">
-            내 공간으로
-          </Link>
-        </Typography>
-      </Box>
-      {auth.configured && !auth.ready ? <Skeleton variant="rounded" height={160} /> : gated ? <LoginGate next="/footprints" /> : <FootprintsBody />}
-    </Stack>
-  );
-}
-
 interface Editing {
   key: string;
   group: FootprintGroup | null;
@@ -82,7 +57,7 @@ interface Editing {
   isNew: boolean;
 }
 
-function FootprintsBody() {
+export function FootprintsBody() {
   const ud = useUserData();
   const toast = useToast();
   const today = todayKST();

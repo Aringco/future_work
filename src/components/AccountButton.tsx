@@ -163,7 +163,7 @@ export function AccountButton() {
           </ListItemIcon>
           내 공간
         </MenuItem>
-        <MenuItem component={NextLink} href="/footprints" onClick={close}>
+        <MenuItem component={NextLink} href="/my?slide=footprints" onClick={close}>
           <ListItemIcon>
             <TimelineIcon fontSize="small" />
           </ListItemIcon>

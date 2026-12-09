@@ -1,4 +1,5 @@
 import type { MonthlyPlan, UserData } from "@/types/user-data";
+import { mergeResume } from "@/lib/resume";
 import { capRecords } from "./operations";
 import { MAX_SEEN_JOBS, migrate } from "./schema";
 
@@ -64,6 +65,8 @@ export function mergeUserData(base: UserData, incoming: UserData): UserData {
   // 슬라이드 설정은 기존 값 우선, 발자취 기록은 같은 묶음이면 기존 기록 우선
   const space = base.space ?? incoming.space;
   const records = base.records || incoming.records ? capRecords({ ...incoming.records, ...base.records }) : undefined;
+  // 입사지원 정보는 같은 줄(id)이면 기존 것, 없는 줄만 추가
+  const resume = mergeResume(base.resume, incoming.resume);
   return {
     ...base,
     events,
@@ -73,5 +76,6 @@ export function mergeUserData(base: UserData, incoming: UserData): UserData {
     ...(savedLangTests ? { savedLangTests } : {}),
     ...(space ? { space } : {}),
     ...(records ? { records } : {}),
+    ...(resume ? { resume } : {}),
   };
 }

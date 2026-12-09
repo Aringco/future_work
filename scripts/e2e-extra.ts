@@ -1,5 +1,6 @@
 /**
- * e2e-smoke.ts에서 이어서 실행하는 내 공간(/my) 검사 (슬라이드: 내 일정[달력|다가오는 일정 + 일정 추가] · 월별 계획[이번 달 + 연간])와 내 발자취(/footprints).
+ * e2e-smoke.ts에서 이어서 실행하는 내 공간(/my) 검사.
+ * 슬라이드: 내 일정[달력|다가오는 일정 + 일정 추가] · 월별 계획[이번 달 + 연간] · 내 발자취 · 입사지원 정보.
  * 전제: 내 공간 페이지가 열려 있고, e2e-smoke가 다가오는 토익 첫 회차(정기 접수·시험·성적 발표)를 담아 둔 상태.
  */
 import type { Page } from "playwright-core";
@@ -26,9 +27,10 @@ export async function run(page: Page, check: Check): Promise<void> {
   await deckPrefs(page, check);
   await relatedDelete(page, check);
   await footprints(page, check);
+  await resume(page, check);
 }
 
-/** 첫 화면(집 아이콘)과 보일 화면(톱니바퀴) — 계정 데이터(space)에 저장되어 새로고침 후에도 유지 */
+/** 첫 화면(집 아이콘)과 보이는 화면(톱니바퀴) — 계정 데이터(space)에 저장되어 새로고침 후에도 유지 */
 async function deckPrefs(page: Page, check: Check) {
   await slide(page, /월별 계획/);
   await page.getByRole("button", { name: "이 화면을 내 공간 첫 화면으로" }).click();
@@ -36,24 +38,25 @@ async function deckPrefs(page: Page, check: Check) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("[role=tabpanel][data-active=true]").waitFor({ timeout: 30_000 });
   check("첫 화면 지정 → 새로고침 후 그 화면부터", (await activeSlide(page)) === "plan" && (await stored(page)).space?.home === "plan", String(await activeSlide(page)));
-  check("슬라이드 막대에 번호 없이 이름만", JSON.stringify(await page.getByRole("tab").allTextContents()) === JSON.stringify(["내 일정", "월별 계획"]), (await page.getByRole("tab").allTextContents()).join(","));
+  const names = (await page.getByRole("tab").allTextContents()).map((t) => t.replace(/\d+\+?$/, ""));
+  check("슬라이드 막대에 번호 없이 이름만", JSON.stringify(names) === JSON.stringify(["내 일정", "월별 계획", "내 발자취", "입사지원 정보"]), names.join(","));
 
-  await page.getByRole("button", { name: "보일 화면 설정" }).click();
+  await page.getByRole("button", { name: "보이는 화면 설정" }).click();
   await page.getByRole("menuitemcheckbox", { name: /내 일정/ }).click();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   const tabs = await page.getByRole("tab").count();
-  check("톱니바퀴: 화면 숨기기 → 슬라이드 1장", tabs === 1 && JSON.stringify((await stored(page)).space?.hidden) === JSON.stringify(["schedule"]), `${tabs}장`);
+  check("톱니바퀴: 화면 숨기기 → 슬라이드 3장", tabs === 3 && JSON.stringify((await stored(page)).space?.hidden) === JSON.stringify(["schedule"]), `${tabs}장`);
   // 숨긴 화면으로 가야 하는 동작(월 카드 일정 요약 → 달력)은 그 화면을 잠깐 보여 준다
   const summary = page.locator("#year-plan").getByRole("button", { name: /월 일정 \d+건/ }).first();
   if ((await summary.count()) > 0) {
     await summary.click();
     await page.waitForTimeout(600);
-    check("숨긴 화면도 필요한 동작에서는 열림", (await activeSlide(page)) === "schedule" && (await page.getByRole("tab").count()) === 2);
+    check("숨긴 화면도 필요한 동작에서는 열림", (await activeSlide(page)) === "schedule" && (await page.getByRole("tab").count()) === 4);
   } else {
     check("숨긴 화면도 필요한 동작에서는 열림 (이달 일정 요약 없음 → 건너뜀)", true);
   }
-  await page.getByRole("button", { name: "보일 화면 설정" }).click();
+  await page.getByRole("button", { name: "보이는 화면 설정" }).click();
   await page.getByRole("menuitemcheckbox", { name: /내 일정/ }).click();
   await page.keyboard.press("Escape");
   await slide(page, /내 일정/);
@@ -119,12 +122,24 @@ async function footprints(page: Page, check: Check) {
   await dataSec.locator('input[type="file"]').setInputFiles({ name: "seed.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
   await page.getByRole("dialog").getByRole("button", { name: "합치기" }).click();
   await page.waitForTimeout(600);
-  const navBadge = page.getByRole("navigation", { name: "섹션 바로가기" }).getByRole("link", { name: /내 발자취 \(기록할 일정 \d+건\)/ });
+  const nav = page.getByRole("navigation", { name: "섹션 바로가기" });
+  const navBadge = nav.getByRole("link", { name: /내 공간 \(기록할 일정 \d+건\)/ });
   await navBadge.waitFor({ timeout: 10_000 }).catch(() => {});
-  check("기록할 일정이 있으면 상단 내 발자취에 빨간 배지", (await navBadge.count()) === 1, (await navBadge.getAttribute("aria-label").catch(() => "")) ?? "없음");
+  check("기록할 일정이 있으면 상단 내 공간에 빨간 배지", (await navBadge.count()) === 1, (await navBadge.getAttribute("aria-label").catch(() => "")) ?? "없음");
+  check("상단 메뉴에 내 발자취 탭 없음", (await nav.getByRole("link", { name: /내 발자취/ }).count()) === 0);
+  check("슬라이드 이름 옆에도 빨간 배지", (await page.getByRole("tab", { name: /내 발자취 \(기록할 일정 \d+건\)/ }).count()) === 1);
+
+  // 예전 주소 /footprints → 내 공간의 내 발자취 슬라이드 (주소는 /my로 정리, 첫 화면 설정은 그대로)
+  await page.goto(`${new URL(page.url()).origin}/footprints`, { waitUntil: "domcontentloaded" });
+  await page.waitForURL(/\/my$/, { timeout: 30_000 }).catch(() => {});
+  await page.locator("[role=tabpanel][data-active=true][data-slide=footprints]").waitFor({ timeout: 30_000 }).catch(() => {});
+  check("/footprints → 내 공간 내 발자취 슬라이드", /\/my$/.test(page.url()) && (await activeSlide(page)) === "footprints" && (await stored(page)).space?.home !== "footprints", `${page.url()} ${await activeSlide(page)}`);
+  await slide(page, /내 일정/);
+  // 계정 메뉴의 내 발자취도 같은 슬라이드로
   await page.getByRole("button", { name: /^(계정 메뉴|내 계정)/ }).click();
   await page.getByRole("menuitem", { name: "내 발자취" }).click();
-  await page.waitForURL(/\/footprints$/, { timeout: 30_000 });
+  await page.locator("[role=tabpanel][data-active=true][data-slide=footprints]").waitFor({ timeout: 30_000 }).catch(() => {});
+  check("계정 메뉴 → 내 발자취 슬라이드", (await activeSlide(page)) === "footprints", String(await activeSlide(page)));
   await page.locator("#footprint-pending").waitFor({ timeout: 30_000 });
   const pending = page.locator("#footprint-pending");
   await pending.getByText("[채용] E2E공사").first().waitFor({ timeout: 10_000 }).catch(() => {});
@@ -399,4 +414,59 @@ async function calendar(page: Page, check: Check) {
   const hiddenCount = await cal.locator(".fc-daygrid-event", { hasText: /\[(토익|토익스피킹|TEPS|JPT|JLPT|HSK|FLEX)\]/ }).count();
   await cal.getByLabel(/^어학/).check();
   check("소스 필터(어학 숨김)", hiddenCount === 0, `숨김 후 ${hiddenCount}개`);
+}
+
+/** 입사지원 정보: 줄 추가·입력 → 저장(새로고침 후 유지) · 숫자 칸 소수점 · 경력 합계 · 내용 있는 줄은 확인 후 삭제 */
+async function resume(page: Page, check: Check) {
+  await slide(page, /입사지원 정보/);
+  const titles = await page.locator("[data-slide=resume] h2").allTextContents();
+  check("입사지원 정보: 자격사항·학교성적·직업교육·경험사항·경력사항 순서", JSON.stringify(titles) === JSON.stringify(["자격사항", "학교성적", "직업교육", "경험사항", "경력사항"]), titles.join(","));
+
+  const certs = page.locator("#resume-certs");
+  await certs.getByRole("button", { name: "자격 추가" }).click();
+  const cert = certs.getByRole("group", { name: "자격 1" });
+  await cert.getByLabel("자격증명").fill("정보처리기사");
+  await cert.getByLabel("발급기관").fill("한국산업인력공단");
+  await cert.getByLabel("취득일자").fill("2025-06-13");
+  await cert.getByLabel("자격 구분").click();
+  await page.getByRole("option", { name: "국가기술자격" }).click();
+
+  const school = page.locator("#resume-school");
+  await school.getByRole("button", { name: "학력 추가" }).click();
+  const row = school.getByRole("group", { name: "학력 1" });
+  await row.getByLabel("평점").fill("3.85");
+  await row.getByLabel("만점").click();
+  await page.getByRole("option", { name: "4.5" }).click();
+  await row.getByLabel("입학년월").fill("2019-03");
+
+  const careers = page.locator("#resume-careers");
+  await careers.getByRole("button", { name: "경력 추가" }).click();
+  const career = careers.getByRole("group", { name: "경력 1" });
+  await career.getByLabel("기관명").fill("E2E공사");
+  await career.getByLabel("근무 시작일").fill("2024-07-01");
+  await career.getByLabel("근무 종료일").fill("2024-12-31");
+  await page.waitForTimeout(600);
+
+  const r = (await stored(page)).resume as { certs?: { name: string; kind?: string; date?: string }[]; schools?: { gpa?: number; gpaMax?: number; start?: string }[]; careers?: { org: string }[] } | undefined;
+  check(
+    "입력하는 대로 저장 (자격·학력 평점 3.85/4.5·경력)",
+    r?.certs?.[0]?.name === "정보처리기사" && r.certs[0].kind === "국가기술자격" && r.certs[0].date === "2025-06-13" && r.schools?.[0]?.gpa === 3.85 && r.schools[0].gpaMax === 4.5 && r.careers?.[0]?.org === "E2E공사",
+    JSON.stringify(r).slice(0, 300),
+  );
+  check("경력 합계 6개월", ((await careers.textContent()) ?? "").includes("경력 합계 6개월"), ((await careers.textContent()) ?? "").slice(0, 120));
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("[role=tabpanel][data-active=true]").waitFor({ timeout: 30_000 });
+  await slide(page, /입사지원 정보/);
+  check("새로고침 후에도 유지", (await page.locator("#resume-certs").getByRole("group", { name: "자격 1" }).getByLabel("자격증명").inputValue()) === "정보처리기사");
+
+  // 빈 줄은 바로, 내용 있는 줄은 확인 후 삭제
+  await page.locator("#resume-trainings").getByRole("button", { name: "직업교육 추가" }).click();
+  await page.locator("#resume-trainings").getByRole("button", { name: "직업교육 1 삭제" }).click();
+  check("빈 줄은 바로 삭제", (await page.locator("#resume-trainings").getByRole("group").count()) === 0);
+  await page.locator("#resume-certs").getByRole("button", { name: "자격 1 삭제" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "지우기" }).click();
+  await page.waitForTimeout(500);
+  check("내용 있는 줄은 확인 후 삭제", ((await stored(page)).resume?.certs ?? []).length === 0);
+  await slide(page, /내 일정/);
 }

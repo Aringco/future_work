@@ -1,25 +1,6 @@
-import Container from "@mui/material/Container";
-import type { Metadata } from "next";
-import { AppHeader } from "@/components/AppHeader";
-import { Footprints } from "@/components/footprints/Footprints";
-import { LegalLinks } from "@/components/LegalLinks";
-import { StorageNote } from "@/components/StorageNote";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "내 발자취 · 커리어 대시보드",
-};
-
+/** 내 발자취는 내 공간의 슬라이드가 되었다. 예전 주소(즐겨찾기·로그인 후 돌아오는 주소)는 그 슬라이드로 보낸다 */
 export default function FootprintsPage() {
-  return (
-    <>
-      <AppHeader />
-      <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 4 } }}>
-        <Footprints />
-      </Container>
-      <Container component="footer" maxWidth="lg" sx={{ pb: 5 }}>
-        <StorageNote />
-        <LegalLinks />
-      </Container>
-    </>
-  );
+  redirect("/my?slide=footprints");
 }

@@ -29,7 +29,6 @@ const NAV = [
   { href: "/#qnet", label: "자격사항" },
   { href: "/#toeic", label: "어학자격" },
   { href: "/my", label: "내 공간", page: true },
-  { href: "/footprints", label: "내 발자취", page: true },
 ];
 
 const pendingLabel = (n: number) => `기록할 일정 ${n}건`;
@@ -37,14 +36,14 @@ const pendingLabel = (n: number) => `기록할 일정 ${n}건`;
 /**
  * 상단 바 (모든 페이지 공통).
  * 데스크톱: 가로 메뉴. 모바일(sm 미만): 왼쪽 ☰ 버튼 → 옆에서 나오는 메뉴(사이드바).
- * 내 발자취에 기록할 일정이 있으면 빨간 원 배지(건수).
+ * 내 발자취(내 공간의 슬라이드)에 기록할 일정이 있으면 내 공간 메뉴에 빨간 원 배지(건수).
  */
 export function AppHeader() {
   const pathname = usePathname();
   const pending = usePendingFootprints();
   const [open, setOpen] = useState(false);
 
-  const badgeFor = (href: string) => (href === "/footprints" && pending > 0 ? pending : 0);
+  const badgeFor = (href: string) => (href === "/my" && pending > 0 ? pending : 0);
 
   return (
     <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: "divider", bgcolor: "var(--app-appbar)", backdropFilter: "blur(8px)" }}>

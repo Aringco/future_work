@@ -7,8 +7,8 @@
  *
  * 확인 항목: 메인 ①②③ + 담을 항목 막대, 접기/펼치기와 카드 로딩, 카드 담기(선택)·해제,
  *            [내 공간에 담기 →]로 달력·연간 계획 목표에 들어가는지(로그인 기능 미설정 = 이 브라우저 저장),
- *            공고 첨부문서, Q-net 종목 검색, 내 공간(/my) 슬라이드(내 일정·이번 달 계획/일정 추가·연간 계획, 첫 화면·보일 화면),
- *            관련 일정 일괄 삭제, 내 발자취(/footprints) 기록·이후 일정 삭제·보관함,
+ *            공고 첨부문서, Q-net 종목 검색, 내 공간(/my) 슬라이드(내 일정·월별 계획·내 발자취·입사지원 정보, 첫 화면·보이는 화면),
+ *            관련 일정 일괄 삭제, 내 발자취 슬라이드 기록·이후 일정 삭제·보관함, 입사지원 정보 입력·저장,
  *            새로고침 유지, 콘솔 오류/하이드레이션 경고 없음
  * 채용공고·Q-net 카드는 .env.local의 공공데이터포털 키가 있어야 나온다 (어학은 키 없이 동작)
  */
@@ -286,8 +286,9 @@ async function main() {
     check("내 공간에 담기 → 자격 회차 + 시험 달 목표", s.events.some((e) => e.source === "qnet") && qTargets.length >= 1, qTargets.map((t) => `${t.date.slice(0, 7)} ${t.text}`).join(", "));
   }
   check("담은 뒤 담을 항목 비움", (await cartKeys(page)).length === 0);
-  const tabs = (await page.getByRole("tab").allTextContents()).map((t) => t.trim());
-  check("내 공간: 슬라이드 2장 (내 일정 · 월별 계획)", JSON.stringify(tabs) === JSON.stringify(["내 일정", "월별 계획"]), tabs.join(" | "));
+  // 탭 글자에서 배지 숫자는 뺀다
+  const tabs = (await page.getByRole("tab").allTextContents()).map((t) => t.replace(/\d+\+?$/, "").trim());
+  check("내 공간: 슬라이드 4장 (내 일정 · 월별 계획 · 내 발자취 · 입사지원 정보)", JSON.stringify(tabs) === JSON.stringify(["내 일정", "월별 계획", "내 발자취", "입사지원 정보"]), tabs.join(" | "));
   check("처음 화면은 내 일정", (await page.locator("[role=tabpanel][data-active=true]").getAttribute("data-slide")) === "schedule");
   const calBox = await page.locator("#calendar .fc").boundingBox();
   const upBox = await page.locator("#upcoming").boundingBox();
@@ -372,7 +373,7 @@ async function main() {
     const drawer = page.locator("#nav-drawer");
     await drawer.getByRole("navigation", { name: "메뉴" }).waitFor({ timeout: 5000 }).catch(() => {});
     const drawerLinks = await drawer.getByRole("navigation", { name: "메뉴" }).getByRole("link").allTextContents();
-    check("모바일: 상단 메뉴 숨김 → ☰ 사이드바에 메뉴", !(await sectionNav.isVisible()) && drawerLinks.length === 5, drawerLinks.join(","));
+    check("모바일: 상단 메뉴 숨김 → ☰ 사이드바에 메뉴 (내 발자취는 내 공간 안)", !(await sectionNav.isVisible()) && drawerLinks.length === 4, drawerLinks.join(","));
     await drawer.getByRole("link", { name: /^내 공간/ }).click();
     await page.waitForURL(/\/my$/, { timeout: 30_000 });
     await page.locator("#calendar").waitFor({ timeout: 30_000 });

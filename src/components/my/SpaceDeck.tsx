@@ -22,6 +22,10 @@ export interface Slide {
   id: string;
   title: string;
   content: ReactNode;
+  /** 이름 옆 빨간 원 배지 (0이면 없음) */
+  badge?: number;
+  /** 배지의 뜻 (화면 낭독기용). 예) "기록할 일정 3건" */
+  badgeLabel?: string;
 }
 
 export interface SpaceDeckProps {
@@ -40,7 +44,7 @@ export interface SpaceDeckProps {
 
 /**
  * 내 공간 슬라이드. 한 번에 한 장씩 보이고, 위쪽 막대에서 이전/다음·슬라이드 이름으로 이동한다.
- * 오른쪽 위 집 아이콘: 지금 슬라이드를 첫 화면으로 · 톱니바퀴: 보일 슬라이드 고르기.
+ * 오른쪽 위 집 아이콘: 지금 슬라이드를 첫 화면으로 · 톱니바퀴: 보이는 화면 고르기.
  * 모든 슬라이드를 계속 그려 두고(입력 중인 내용·달력 상태 유지) 안 보이는 장은 inert로 숨긴다.
  */
 export function SpaceDeck({ slides, visible, chosen = visible, active, onActive, home, onHome, onVisibleChange }: SpaceDeckProps) {
@@ -95,6 +99,7 @@ export function SpaceDeck({ slides, visible, chosen = visible, active, onActive,
                 aria-controls={`${uid}-panel-${s.id}`}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => onActive(s.id)}
+                aria-label={s.badge ? `${s.title}${s.id === home ? " 첫 화면" : ""} (${s.badgeLabel ?? `${s.badge}건`})` : undefined}
                 sx={{
                   flexShrink: 0,
                   px: 1.5,
@@ -110,6 +115,7 @@ export function SpaceDeck({ slides, visible, chosen = visible, active, onActive,
               >
                 {s.title}
                 {s.id === home && <HomeIcon aria-label="첫 화면" sx={{ fontSize: 15, ml: 0.5 }} />}
+                {!!s.badge && <CountBubble count={s.badge} />}
               </ButtonBase>
             );
           })}
@@ -128,12 +134,12 @@ export function SpaceDeck({ slides, visible, chosen = visible, active, onActive,
         >
           {isHome ? <HomeIcon /> : <HomeOutlinedIcon />}
         </IconButton>
-        <IconButton size="small" aria-label="보일 화면 설정" title="보일 화면 설정" aria-haspopup="menu" aria-expanded={!!menuAnchor} onClick={(e) => setMenuAnchor(e.currentTarget)}>
+        <IconButton size="small" aria-label="보이는 화면 설정" title="보이는 화면 설정" aria-haspopup="menu" aria-expanded={!!menuAnchor} onClick={(e) => setMenuAnchor(e.currentTarget)}>
           <SettingsIcon />
         </IconButton>
         <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={() => setMenuAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}>
           <Typography variant="caption" color="text.secondary" component="li" role="presentation" sx={{ display: "block", px: 2, pt: 0.5, pb: 1 }}>
-            보일 화면 (최소 1개)
+            보이는 화면 (최소 1개)
           </Typography>
           {slides.map((s) => {
             const on = chosen.includes(s.id);
@@ -175,6 +181,19 @@ export function SpaceDeck({ slides, visible, chosen = visible, active, onActive,
           );
         })}
       </Box>
+    </Box>
+  );
+}
+
+/** 슬라이드 이름 옆 빨간 원 (건수) */
+function CountBubble({ count }: { count: number }) {
+  return (
+    <Box
+      component="span"
+      aria-hidden="true"
+      sx={{ ml: 0.75, minWidth: 18, height: 18, px: 0.5, borderRadius: 9, bgcolor: "error.main", color: "error.contrastText", fontSize: 11, fontWeight: 700, lineHeight: "18px", textAlign: "center" }}
+    >
+      {count > 99 ? "99+" : count}
     </Box>
   );
 }
