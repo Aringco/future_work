@@ -44,7 +44,7 @@ export function QnetSection(props: QnetSectionProps) {
       id="qnet"
       index={2}
       title="자격사항"
-      description="Q-net 국가자격과 한국사·데이터자격·리눅스마스터·네트워크관리사 · 종목을 검색해 관심 종목으로 추가하세요"
+      description="Q-net 국가자격과 한국사·데이터자격·리눅스마스터·네트워크관리사·KCA(정보통신기사 등) · 종목을 검색해 관심 종목으로 추가하세요"
     >
       <QnetBody {...props} />
     </AccordionSection>

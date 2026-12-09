@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import kcaJson from "../../../data/kca-schedule.json";
 import { CERT_SOURCES, DATAQ_DATASET, HANGUKSA_DATASET, ICQA_NETWORK_URL, KAIT_LINUX_URL, ODCLOUD_BASE } from "@/config/certs";
 import { CACHE_SECONDS } from "@/config/site";
 import { buildDataGoKrUrl } from "@/lib/datagokr";
@@ -9,6 +10,7 @@ import { lastDate } from "@/lib/exam-kinds";
 import { fetchText, UpstreamError } from "@/lib/http";
 import type { CertProvider, ExamSchedule } from "@/types/exam";
 import { parseDataqRows, parseHanguksaRows, parseIcqaNetwork, parseKaitLinux, type OdcloudRow } from "./cert-parse";
+import { buildKcaSchedules } from "./kca-parse";
 
 export const CERTS_CACHE_TAG = "certs";
 
@@ -68,6 +70,8 @@ const FETCHERS: Record<CertProvider, () => Promise<Fetched>> = {
     ["cert-dataq-v2"],
     cacheOpts,
   ),
+  // 공고를 옮겨 적은 파일이라 받을 것이 없다 (확인한 날짜를 기준 시각으로)
+  kca: async () => ({ items: buildKcaSchedules(kcaJson), fetchedAt: new Date(`${kcaJson.updatedAt}T00:00:00+09:00`).toISOString() }),
 };
 
 export interface CertResult {
@@ -88,8 +92,16 @@ export async function fetchCerts(providers: CertProvider[]): Promise<CertResult>
     const p = providers[i];
     if (r.status === "fulfilled") {
       // 공공데이터는 2006년부터 전 회차가 오므로 올해(1월 1일) 이후 일정이 있는 회차만
-      items.push(...r.value.items.filter((s) => (lastDate(s) ?? "") >= yearStart));
+      const current = r.value.items.filter((s) => (lastDate(s) ?? "") >= yearStart);
+      items.push(...current);
       times.push(r.value.fetchedAt);
+      // KCA는 옮겨 적은 연간 일정이라 해가 바뀌면 새 공고로 갱신해야 한다
+      if (p === "kca" && !current.some((s) => (lastDate(s) ?? "") >= todayKST()))
+        notices.push({
+          title: "KCA 일정 갱신 필요",
+          message: `${kcaJson.year}년 일정까지만 들어 있습니다. 새 연간시험일정은 공식 사이트에서 확인하세요.`,
+          href: CERT_SOURCES.kca.href,
+        });
       return;
     }
     const e = r.reason;

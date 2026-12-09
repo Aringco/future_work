@@ -33,7 +33,7 @@ export interface QnetItem {
 }
 
 /** Q-net 밖 자격시험 (자격사항 섹션에서 Q-net 종목과 함께 검색·담기) */
-export type CertProvider = "kait" | "icqa" | "hanguksa" | "dataq";
+export type CertProvider = "kait" | "icqa" | "hanguksa" | "dataq" | "kca";
 
 /** 어학시험 (어학자격 섹션). TOEIC은 source "toeic"을 그대로 쓰고 나머지는 source "lang" */
 export type LangTestId = "toeic" | "toeic-speaking" | "jpt" | "teps" | "hsk" | "jlpt" | "flex";

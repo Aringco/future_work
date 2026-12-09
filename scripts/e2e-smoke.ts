@@ -222,6 +222,16 @@ async function main() {
   await page.waitForTimeout(1500);
   check("담을 항목에서 빼면 그 카드도 사라짐", (await linuxLeft.count()) === 0);
 
+  // KCA 시행 국가기술자격(정보통신기사): 옮겨 적은 연간 일정으로 회차 카드
+  await combo.fill("정보통신기사");
+  await page.getByRole("option", { name: /^정보통신기사/ }).first().click({ timeout: 20_000 });
+  const kcaCards = page.locator("#qnet [role=listitem]", { has: page.locator("h3", { hasText: /^정보통신기사$/ }) });
+  await kcaCards.first().waitFor({ timeout: 60_000 }).catch(() => {});
+  const kcaText = (await kcaCards.first().textContent().catch(() => "")) ?? "";
+  check("정보통신기사(KCA) 검색 → 회차 카드", (await kcaCards.count()) >= 1 && /\d{4}년 제\d회/.test(kcaText) && /한국방송통신전파진흥원/.test((await page.locator("#qnet").textContent()) ?? ""), `${await kcaCards.count()}장 · ${kcaText.slice(0, 60)}`);
+  await page.locator('#qnet [aria-label="정보통신기사 관심 종목에서 삭제"]').click();
+  await page.waitForTimeout(800);
+
   // 자동 수집이 안 되는 시험(컴활): 안내 + 공식 사이트 링크가 새 탭으로 열림 (검색어가 지워지지 않아야 함)
   await combo.fill("컴퓨터활용");
   await page.waitForTimeout(400);

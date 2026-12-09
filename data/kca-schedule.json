@@ -1,0 +1,125 @@
+{
+  "updatedAt": "2026-12-09",
+  "year": 2027,
+  "source": "https://www.cq.or.kr/qh_quagm03_001.do",
+  "note": "한국방송통신전파진흥원(KCA) 2027년도 국가기술자격검정 연간시험일정을 옮겨 적은 것. 제3회(특성화고 필기면제자)·기술훈련과정 이수자 검정은 일반 응시자 대상이 아니라 뺐다. 해마다 새 일정이 공고되면 갱신한다.",
+  "rounds": [
+    {
+      "code": "2701",
+      "label": "제1회",
+      "ids": ["kca-ict-pe"],
+      "dates": {
+        "writtenRegistration": ["2027-01-11", "2027-01-14"],
+        "writtenExam": ["2027-01-30"],
+        "writtenResult": ["2027-03-05"],
+        "practicalRegistration": ["2027-03-02", "2027-03-09"],
+        "practicalExam": ["2027-04-03", "2027-04-04"],
+        "finalResult": ["2027-04-09"]
+      }
+    },
+    {
+      "code": "2702",
+      "label": "제2회",
+      "ids": ["kca-ict-pe"],
+      "dates": {
+        "writtenRegistration": ["2027-06-28", "2027-07-01"],
+        "writtenExam": ["2027-08-07"],
+        "writtenResult": ["2027-09-03"],
+        "practicalRegistration": ["2027-09-06", "2027-09-09"],
+        "practicalExam": ["2027-10-16", "2027-10-17"],
+        "finalResult": ["2027-10-22"]
+      }
+    },
+    {
+      "code": "2701",
+      "label": "제1회",
+      "ids": ["kca-rec-e", "kca-rec-i", "kca-rec-c"],
+      "dates": {
+        "writtenRegistration": ["2027-01-25", "2027-01-28"],
+        "writtenExam": ["2027-02-10", "2027-03-05"],
+        "writtenResult": ["2027-03-12"],
+        "practicalRegistration": ["2027-03-15", "2027-03-18"],
+        "practicalExam": ["2027-03-27", "2027-03-28"],
+        "finalResult": ["2027-04-09"]
+      }
+    },
+    {
+      "code": "2701",
+      "label": "제1회",
+      "ids": ["kca-ccm", "kca-sec-e", "kca-sec-i", "kca-ict-e", "kca-ict-i", "kca-radio-e", "kca-radio-i", "kca-radio-c", "kca-bc-e", "kca-bc-i", "kca-bc-c"],
+      "dates": {
+        "writtenRegistration": ["2027-01-25", "2027-01-28"],
+        "writtenExam": ["2027-02-10", "2027-03-05"],
+        "writtenResult": ["2027-03-12"],
+        "practicalRegistration": ["2027-03-15", "2027-03-18"],
+        "practicalExam": ["2027-04-10", "2027-04-25"],
+        "finalResult": ["2027-05-07"]
+      }
+    },
+    {
+      "code": "2702",
+      "label": "제2회",
+      "ids": ["kca-rec-c"],
+      "dates": {
+        "writtenRegistration": ["2027-05-10", "2027-05-14"],
+        "writtenExam": ["2027-05-24", "2027-06-14"],
+        "writtenResult": ["2027-06-18"],
+        "practicalRegistration": ["2027-06-21", "2027-06-24"],
+        "practicalExam": ["2027-07-03", "2027-07-04"],
+        "finalResult": ["2027-07-16"]
+      }
+    },
+    {
+      "code": "2702",
+      "label": "제2회",
+      "ids": ["kca-sec-e", "kca-sec-i", "kca-ict-e", "kca-ict-i", "kca-radio-e", "kca-radio-i"],
+      "dates": {
+        "writtenRegistration": ["2027-05-10", "2027-05-14"],
+        "writtenExam": ["2027-05-24", "2027-06-14"],
+        "writtenResult": ["2027-06-18"],
+        "practicalRegistration": ["2027-06-21", "2027-06-24"],
+        "practicalExam": ["2027-07-24", "2027-08-06"],
+        "finalResult": ["2027-08-27"]
+      }
+    },
+    {
+      "code": "27S1",
+      "label": "수시 제1회",
+      "ids": ["kca-rec-c"],
+      "dates": {
+        "writtenRegistration": ["2027-08-02", "2027-08-04"],
+        "writtenExam": ["2027-08-13"],
+        "writtenResult": ["2027-08-20"],
+        "practicalRegistration": ["2027-08-23", "2027-08-24"],
+        "practicalExam": ["2027-09-04", "2027-09-05"],
+        "finalResult": ["2027-09-10"]
+      }
+    },
+    {
+      "code": "2704",
+      "label": "제4회",
+      "ids": ["kca-rec-e", "kca-rec-c"],
+      "dates": {
+        "writtenRegistration": ["2027-08-30", "2027-09-02"],
+        "writtenExam": ["2027-09-13", "2027-10-08"],
+        "writtenResult": ["2027-10-15"],
+        "practicalRegistration": ["2027-10-18", "2027-10-21"],
+        "practicalExam": ["2027-10-30", "2027-10-31"],
+        "finalResult": ["2027-11-12"]
+      }
+    },
+    {
+      "code": "2704",
+      "label": "제4회",
+      "ids": ["kca-ccm", "kca-sec-e", "kca-sec-i", "kca-ict-e", "kca-ict-i", "kca-radio-e", "kca-radio-i", "kca-bc-e", "kca-bc-i"],
+      "dates": {
+        "writtenRegistration": ["2027-08-30", "2027-09-02"],
+        "writtenExam": ["2027-09-13", "2027-10-08"],
+        "writtenResult": ["2027-10-15"],
+        "practicalRegistration": ["2027-10-18", "2027-10-21"],
+        "practicalExam": ["2027-11-13", "2027-11-28"],
+        "finalResult": ["2027-12-10"]
+      }
+    }
+  ]
+}
