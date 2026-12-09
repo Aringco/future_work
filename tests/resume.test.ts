@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { capResume, daysInclusive, fullMonths, isEmptyResume, mergeResume, monthSpan, monthsLabel, RESUME_LIMITS, resumeRowCount } from "@/lib/resume";
+import {
+  capResume,
+  CERT_PRESETS,
+  daysInclusive,
+  fullMonths,
+  isEmptyResume,
+  mergeCertPresets,
+  mergeResume,
+  monthSpan,
+  monthsLabel,
+  qnetPresets,
+  RESUME_LIMITS,
+  resumeRowCount,
+  suggestCertIssuers,
+  suggestCertNames,
+} from "@/lib/resume";
 import { mergeUserData, parseBackup, serializeBackup } from "@/lib/storage/backup";
 import { emptyUserData, migrate } from "@/lib/storage/schema";
 import type { Resume, UserData } from "@/types/user-data";
@@ -91,5 +106,37 @@ describe("기간 계산", () => {
     expect(monthsLabel(15)).toBe("1년 3개월");
     expect(monthsLabel(24)).toBe("2년");
     expect(monthsLabel(5)).toBe("5개월");
+  });
+});
+
+describe("자격사항 추천", () => {
+  const presets = mergeCertPresets(
+    qnetPresets([
+      { name: "정보처리기사", professional: false },
+      { name: "가스기사", professional: false },
+      { name: "공인노무사", professional: true },
+      { name: "사회조사분석사2급", professional: false },
+    ]),
+  );
+
+  it("Q-net 종목을 더하되 같은 이름(공백 무시)은 기본 추천을 남긴다", () => {
+    expect(presets.length).toBe(CERT_PRESETS.length + 1);
+    expect(presets.find((p) => p.name === "가스기사")).toEqual({ name: "가스기사", kind: "국가기술자격", issuer: "한국산업인력공단" });
+  });
+
+  it("고른 자격 구분의 자격만, 앞에서 일치하는 이름 먼저", () => {
+    const names = suggestCertNames(presets, "국가기술자격", "정보").map((p) => p.name);
+    expect(names.slice(0, 4)).toEqual(["정보보안기사", "정보처리기사", "정보통신기사", "정보처리산업기사"]);
+    expect(suggestCertNames(presets, "국가공인민간자격", "정보")).toEqual([]);
+    expect(suggestCertNames(presets, "국가공인민간자격", "sqld").map((p) => p.name)).toEqual(["SQL 개발자(SQLD)"]);
+    // 구분이 없으면 전부, 기타는 구분 없는 자격
+    expect(suggestCertNames(presets, undefined, "한국사").map((p) => p.name)).toEqual(["한국사능력검정시험"]);
+    expect(suggestCertNames(presets, "기타", "").map((p) => p.name)).toEqual(["한국사능력검정시험"]);
+  });
+
+  it("발급기관: 자격증명에서 아는 기관 먼저, 그다음 구분별 기관", () => {
+    expect(suggestCertIssuers(presets, "국가기술자격", "정보통신기사").slice(0, 2)).toEqual(["한국방송통신전파진흥원", "한국산업인력공단"]);
+    expect(suggestCertIssuers(presets, "국가공인민간자격", "")[0]).toBe("한국데이터산업진흥원");
+    expect(suggestCertIssuers(presets, undefined, "").length).toBeGreaterThan(10);
   });
 });

@@ -1,6 +1,8 @@
 "use client";
 
 import AddIcon from "@mui/icons-material/Add";
+import PdfIcon from "@mui/icons-material/PictureAsPdfOutlined";
+import Autocomplete from "@mui/material/Autocomplete";
 import DeleteIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
@@ -11,12 +13,13 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import TextField, { type TextFieldProps } from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Feedback";
 import { Modal } from "@/components/ui/Modal";
 import { Section } from "@/components/ui/Section";
+import { useApi } from "@/hooks/useApi";
 import { todayKST } from "@/lib/date";
 import {
   CAREER_TYPES,
@@ -24,17 +27,26 @@ import {
   COURSE_GRADES,
   GPA_MAX,
   RESUME_LIMITS,
+  RESUME_PRINT_PATH,
   RESUME_LONG_MAX,
   RESUME_SHORT_MAX,
   SCHOOL_LEVELS,
   SCHOOL_STATUS,
+  careerMonths,
   daysInclusive,
-  fullMonths,
+  gpaMaxLabel,
+  hasResumeContent,
+  isBlankRow,
   monthSpan,
+  mergeCertPresets,
   monthsLabel,
   newResumeId,
+  qnetPresets,
+  suggestCertIssuers,
+  suggestCertNames,
   type ResumeListKey,
 } from "@/lib/resume";
+import type { QnetItem } from "@/types/exam";
 import type { Resume, ResumeCareer, ResumeCert, ResumeCourse, ResumeExperience, ResumeSchool, ResumeTraining } from "@/types/user-data";
 
 type Row = { id: string };
@@ -61,7 +73,7 @@ export function ResumeSlide({ resume, setResume }: ResumeSlideProps) {
     update: (id: string, patch: Partial<RowOf<K>>) => setRows(key, rows(key).map((r) => (r.id === id ? { ...r, ...patch } : r)) as RowOf<K>[]),
     remove: (row: RowOf<K>) => {
       // 빈 줄은 바로, 내용이 있으면 한 번 묻고 지운다
-      if (isBlank(row)) setRows(key, rows(key).filter((r) => r.id !== row.id) as RowOf<K>[]);
+      if (isBlankRow(row)) setRows(key, rows(key).filter((r) => r.id !== row.id) as RowOf<K>[]);
       else setPendingDelete({ key, id: row.id, label });
     },
   });
@@ -73,8 +85,23 @@ export function ResumeSlide({ resume, setResume }: ResumeSlideProps) {
   const experiences = api("experiences", "경험사항", () => ({ org: "" }));
   const careers = api("careers", "경력사항", () => ({ org: "" }));
 
+  const canExport = hasResumeContent(resume);
   return (
     <Stack spacing={3}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap" }}>
+        <Typography variant="caption" color="text.secondary">
+          {canExport ? "표로 정리한 화면이 새 탭에 열립니다. 인쇄 창의 대상에서 'PDF로 저장'을 고르세요" : "내용을 적으면 PDF로 내보낼 수 있습니다"}
+        </Typography>
+        <Button
+          variant="secondary"
+          startIcon={<PdfIcon />}
+          // 새 탭의 인쇄용 화면 (같은 브라우저 저장소를 읽는다)
+          onClick={() => window.open(RESUME_PRINT_PATH, "_blank", "noopener")}
+          disabled={!canExport}
+        >
+          PDF로 내보내기
+        </Button>
+      </Stack>
       <CertSection {...certs} />
       <SchoolSection schools={schools} courses={courses} />
       <TrainingSection {...trainings} />
@@ -111,10 +138,6 @@ export function ResumeSlide({ resume, setResume }: ResumeSlideProps) {
   );
 }
 
-function isBlank(row: object): boolean {
-  return Object.entries(row).every(([k, v]) => k === "id" || v === undefined || v === "" || v === false);
-}
-
 interface ListApi<T extends Row> {
   rows: T[];
   full: boolean;
@@ -128,6 +151,16 @@ const opt = (v: string) => (v === "" ? undefined : v);
 
 // ── 자격사항 ──
 function CertSection({ rows, full, add, update, remove }: ListApi<ResumeCert>) {
+  // Q-net 종목 목록은 자격증명 칸을 처음 누를 때 받는다 (못 받으면 기본 추천만)
+  const [wantItems, setWantItems] = useState(false);
+  const items = useApi<QnetItem[]>(wantItems ? "/api/qnet/items" : null);
+  const presets = useMemo(() => mergeCertPresets(qnetPresets(items.data ?? [])), [items.data]);
+  const issuerOf = useMemo(() => new Map(presets.map((p) => [p.name, p.issuer])), [presets]);
+  // 추천에서 고르면 비어 있는 자격 구분·발급기관도 채운다
+  const pick = (r: ResumeCert, name: string) => {
+    const p = presets.find((x) => x.name === name);
+    update(r.id, { name, ...(!r.kind && p?.kind ? { kind: p.kind } : {}), ...(!r.issuer && p?.issuer ? { issuer: p.issuer } : {}) });
+  };
   return (
     <Section
       id="resume-certs"
@@ -139,8 +172,21 @@ function CertSection({ rows, full, add, update, remove }: ListApi<ResumeCert>) {
         {rows.map((r, i) => (
           <RowCard key={r.id} label={`자격 ${i + 1}`} onRemove={() => remove(r)} columns="150px minmax(0,2fr) minmax(0,1.4fr) 160px minmax(0,1.2fr)">
             <SelectField label="자격 구분" value={r.kind} options={CERT_KINDS} onChange={(v) => update(r.id, { kind: v })} />
-            <Text label="자격증명" value={r.name} onChange={(v) => update(r.id, { name: v })} />
-            <Text label="발급기관" value={r.issuer} onChange={(v) => update(r.id, { issuer: opt(v) })} />
+            <SuggestField
+              label="자격증명"
+              value={r.name}
+              options={suggestCertNames(presets, r.kind, r.name).map((p) => p.name)}
+              caption={(name) => issuerOf.get(name)}
+              onFocus={() => setWantItems(true)}
+              onChange={(v) => update(r.id, { name: v })}
+              onPick={(v) => pick(r, v)}
+            />
+            <SuggestField
+              label="발급기관"
+              value={r.issuer}
+              options={filterByInput(suggestCertIssuers(presets, r.kind, r.name), r.issuer)}
+              onChange={(v) => update(r.id, { issuer: opt(v) })}
+            />
             <DateField label="취득일자" value={r.date} onChange={(v) => update(r.id, { date: v })} />
             <Text label="자격번호" value={r.number} onChange={(v) => update(r.id, { number: opt(v) })} />
           </RowCard>
@@ -151,8 +197,6 @@ function CertSection({ rows, full, add, update, remove }: ListApi<ResumeCert>) {
 }
 
 // ── 학교성적: 학력 + 학교교육(교과목) ──
-/** 4 → "4.0", 100 → "100" */
-const gpaMaxLabel = (n: number) => (Number.isInteger(n) && n >= 10 ? String(n) : n.toFixed(1));
 
 function SchoolSection({ schools, courses }: { schools: ListApi<ResumeSchool>; courses: ListApi<ResumeCourse> }) {
   const credits = courses.rows.reduce((n, c) => n + (c.credits ?? 0), 0);
@@ -211,7 +255,7 @@ function TrainingSection({ rows, full, add, update, remove }: ListApi<ResumeTrai
       description="학교 밖에서 받은 직무 관련 교육 · 수료증·이수증으로 증빙할 수 있는 과정 위주로 적습니다"
       actions={
         <>
-          {hours > 0 && <Badge tone="neutral">총 {hours}시간</Badge>}
+          {hours > 0 && <Badge tone="neutral">총 {hours}H</Badge>}
           <AddButton label="직업교육 추가" full={full} onClick={add} />
         </>
       }
@@ -223,7 +267,7 @@ function TrainingSection({ rows, full, add, update, remove }: ListApi<ResumeTrai
             <Text label="교육기관" value={r.org} onChange={(v) => update(r.id, { org: opt(v) })} />
             <DateField label="교육 시작일" value={r.start} onChange={(v) => update(r.id, { start: v })} />
             <DateField label="교육 종료일" value={r.end} min={r.start} onChange={(v) => update(r.id, { end: v })} />
-            <NumberField label="교육시간" value={r.hours} max={10000} step={1} suffix="시간" onChange={(v) => update(r.id, { hours: v })} />
+            <NumberField label="교육시간" value={r.hours} max={10000} step={1} suffix="H" onChange={(v) => update(r.id, { hours: v })} />
             <LongText label="주요 내용" value={r.content} onChange={(v) => update(r.id, { content: opt(v) })} />
           </RowCard>
         ))}
@@ -263,10 +307,6 @@ function ExperienceSection({ rows, full, add, update, remove }: ListApi<ResumeEx
 }
 
 // ── 경력사항 ──
-function careerMonths(r: ResumeCareer, today: string): number | null {
-  const end = r.current ? today : r.end;
-  return r.start && end && end >= r.start ? fullMonths(r.start, end) : null;
-}
 
 function CareerSection({ rows, full, add, update, remove }: ListApi<ResumeCareer>) {
   const today = todayKST();
@@ -416,6 +456,70 @@ function Text({ label, value, onChange }: { label: string; value: string | undef
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value)}
       slotProps={{ htmlInput: { maxLength: RESUME_SHORT_MAX } }}
+    />
+  );
+}
+
+/** 입력한 글자가 들어 있는 추천만 (입력이 추천과 똑같으면 전부 보여 다른 것으로 바꾸기 쉽게) */
+function filterByInput(options: string[], input: string | undefined): string[] {
+  const q = (input ?? "").replace(/\s+/g, "").toLowerCase();
+  if (!q || options.includes(input ?? "")) return options;
+  return options.filter((o) => o.replace(/\s+/g, "").toLowerCase().includes(q));
+}
+
+/** 직접 입력 + 추천 목록 (추천에 없는 이름도 그대로 저장) */
+function SuggestField({
+  label,
+  value,
+  options,
+  caption,
+  onFocus,
+  onChange,
+  onPick,
+}: {
+  label: string;
+  value: string | undefined;
+  options: string[];
+  caption?: (option: string) => string | undefined;
+  onFocus?: () => void;
+  onChange: (v: string) => void;
+  onPick?: (v: string) => void;
+}) {
+  return (
+    <Autocomplete<string, false, false, true>
+      freeSolo
+      size="small"
+      fullWidth
+      options={options}
+      value={null}
+      inputValue={value ?? ""}
+      clearOnBlur={false}
+      // 추천 목록은 부모에서 이미 걸렀다
+      filterOptions={(o) => o}
+      onInputChange={(_, v, reason) => (reason === "input" || reason === "clear") && onChange(v)}
+      onChange={(_, v) => typeof v === "string" && (onPick ?? onChange)(v)}
+      renderOption={(p, o) => {
+        const { key, ...rest } = p as typeof p & { key: string };
+        const sub = caption?.(o);
+        return (
+          <Box component="li" key={key} {...rest} sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
+            <span>{o}</span>
+            {sub && (
+              <Typography component="span" variant="caption" color="text.secondary">
+                {sub}
+              </Typography>
+            )}
+          </Box>
+        );
+      }}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label={label}
+          onFocus={onFocus}
+          slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps.htmlInput, maxLength: RESUME_SHORT_MAX } }}
+        />
+      )}
     />
   );
 }

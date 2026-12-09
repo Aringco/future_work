@@ -425,11 +425,19 @@ async function resume(page: Page, check: Check) {
   const certs = page.locator("#resume-certs");
   await certs.getByRole("button", { name: "자격 추가" }).click();
   const cert = certs.getByRole("group", { name: "자격 1" });
-  await cert.getByLabel("자격증명").fill("정보처리기사");
-  await cert.getByLabel("발급기관").fill("한국산업인력공단");
-  await cert.getByLabel("취득일자").fill("2025-06-13");
+  // 자격 구분을 고르면 그 구분의 자격만 추천, 추천에서 고르면 발급기관도 채움
   await cert.getByLabel("자격 구분").click();
   await page.getByRole("option", { name: "국가기술자격" }).click();
+  await cert.getByLabel("자격증명").fill("정보처리");
+  const suggested = await page.getByRole("listbox").getByRole("option").allTextContents();
+  check("자격증명 추천 (국가기술자격)", suggested.some((t) => t.startsWith("정보처리기사")) && !suggested.some((t) => /ADsP|리눅스/.test(t)), suggested.slice(0, 4).join(" | "));
+  await page.getByRole("listbox").getByRole("option", { name: /^정보처리기사/ }).first().click();
+  check("추천에서 고르면 발급기관 자동 입력", (await cert.getByLabel("발급기관").inputValue()) === "한국산업인력공단", await cert.getByLabel("발급기관").inputValue());
+  await cert.getByLabel("발급기관").click();
+  const issuers = await page.getByRole("listbox").getByRole("option").allTextContents();
+  check("발급기관 추천", issuers.includes("대한상공회의소") && issuers.includes("한국방송통신전파진흥원"), issuers.join(","));
+  await page.keyboard.press("Escape");
+  await cert.getByLabel("취득일자").fill("2025-06-13");
 
   const school = page.locator("#resume-school");
   await school.getByRole("button", { name: "학력 추가" }).click();
@@ -460,8 +468,32 @@ async function resume(page: Page, check: Check) {
   await slide(page, /입사지원 정보/);
   check("새로고침 후에도 유지", (await page.locator("#resume-certs").getByRole("group", { name: "자격 1" }).getByLabel("자격증명").inputValue()) === "정보처리기사");
 
+  // PDF로 내보내기: 새 탭의 인쇄용 화면이 열리고 인쇄 창을 띄운다 (테스트에서는 window.print 호출만 센다)
+  type Printed = { __printed: number };
+  await page.context().addInitScript(() => {
+    (window as unknown as Printed).__printed = 0;
+    window.print = () => {
+      (window as unknown as Printed).__printed++;
+    };
+  });
+  const [printPage] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("button", { name: "PDF로 내보내기" }).click()]);
+  const sheetEl = printPage.getByRole("article", { name: "입사지원 정보 인쇄용" });
+  await sheetEl.waitFor({ timeout: 30_000 }).catch(() => {});
+  await printPage.waitForFunction(() => (window as unknown as Printed).__printed > 0, null, { timeout: 10_000 }).catch(() => {});
+  const sheet = (await sheetEl.textContent().catch(() => "")) ?? "";
+  const printed = await printPage.evaluate(() => (window as unknown as Printed).__printed).catch(() => -1);
+  check(
+    "PDF로 내보내기 → 새 탭 인쇄용 화면 + 인쇄 창",
+    new URL(printPage.url()).pathname === "/my/resume-print" &&
+      ["정보처리기사", "한국산업인력공단", "3.85 / 4.5", "2024.07.01 ~ 2024.12.31", "경력 합계 6개월"].every((t) => sheet.includes(t)) &&
+      printed === 1,
+    `인쇄 ${printed}회 · ${sheet.slice(0, 100)}`,
+  );
+  await printPage.close();
+
   // 빈 줄은 바로, 내용 있는 줄은 확인 후 삭제
   await page.locator("#resume-trainings").getByRole("button", { name: "직업교육 추가" }).click();
+  check("교육시간 단위 H", ((await page.locator("#resume-trainings").getByRole("group", { name: "직업교육 1" }).textContent()) ?? "").includes("H"));
   await page.locator("#resume-trainings").getByRole("button", { name: "직업교육 1 삭제" }).click();
   check("빈 줄은 바로 삭제", (await page.locator("#resume-trainings").getByRole("group").count()) === 0);
   await page.locator("#resume-certs").getByRole("button", { name: "자격 1 삭제" }).click();

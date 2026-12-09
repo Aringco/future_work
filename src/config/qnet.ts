@@ -46,6 +46,6 @@ export const NON_QNET_EXAMS: { keyword: string; name: string; agency: string; ur
     name: "정보보안기사·산업기사",
     agency: "한국방송통신전파진흥원(KCA)",
     url: "https://www.cq.or.kr",
-    reason: "Q-net·공공데이터포털에 일정 데이터가 없고, 시행기관 사이트가 자동 수집을 허용하지 않아(robots.txt) 가져오지 않습니다",
+    reason: "Q-net·공공데이터포털에 일정 데이터(API)가 없고, 시행기관 사이트는 접속 대기열을 거쳐야 열려 자동으로 가져오지 않습니다",
   },
 ];
