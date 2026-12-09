@@ -1,0 +1,32 @@
+# Docker 빌드에 보내지 않는 파일 (.gitignore와 별개로 여기서 따로 막아야 한다)
+
+# 비밀 값
+.env
+.env.*
+!.env.example
+deploy/.env
+deploy/**/*.env
+deploy/backups
+
+# 빌드 결과·의존성 (이미지 안에서 새로 만든다)
+node_modules
+.next
+out
+build
+*.tsbuildinfo
+
+# 개발 도구·임시 파일
+.git
+.vscode
+coverage
+scripts/_*
+*.log
+**/.DS_Store
+
+# 폰트 원본 (약 50MB, 앱은 웹폰트 woff2 5개만 쓴다)
+public/fonts/NanumSquareNeo/OTF
+public/fonts/NanumSquareNeo/TTF
+public/fonts/NanumSquareNeo/*.ttf
+public/fonts/NanumSquareNeo/웹폰트/eot
+public/fonts/NanumSquareNeo/웹폰트/woff
+public/fonts/NanumSquareNeo/웹폰트/woff2/NanumSquareNeo-Variable.woff2

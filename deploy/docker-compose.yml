@@ -1,0 +1,75 @@
+# 커리어 대시보드: 앱 + Caddy(HTTPS 프록시). 자체 호스팅 Supabase는 별도 스택(deploy/supabase)으로 띄우고 같은 Docker 네트워크로 연결한다.
+#
+#   cd <저장소>
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#
+# 사용법 전체: docs/self-hosting.md
+
+name: career
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
+        CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+        HOSTING_MODE: self
+        LEGAL_EFFECTIVE_DATE: ${LEGAL_EFFECTIVE_DATE:-}
+    image: career-dashboard:latest
+    restart: unless-stopped
+    environment:
+      # 실행할 때만 쓰는 비밀 값 (이미지에 넣지 않는다)
+      DATA_GO_KR_SERVICE_KEY: ${DATA_GO_KR_SERVICE_KEY:?deploy/.env에 DATA_GO_KR_SERVICE_KEY를 넣으세요}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+    volumes:
+      # 서버 캐시(채용·자격·어학 일정). 다시 배포해도 유지되어 원본 사이트를 덜 부른다
+      - app-cache:/app/.next/cache
+    networks:
+      - web
+    # 포트를 밖으로 열지 않는다 (Caddy만 접속)
+    expose:
+      - "3000"
+    logging: &logging
+      driver: json-file
+      # 개인정보처리방침: 로그는 용량을 넘으면 오래된 것부터 자동 삭제
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?deploy/.env에 APP_DOMAIN을 넣으세요}
+      API_DOMAIN: ${API_DOMAIN:?deploy/.env에 API_DOMAIN을 넣으세요}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - web
+      # 자체 호스팅 Supabase의 API 게이트웨이(api-gw)에 접속하려고 그 네트워크에도 붙는다
+      - supabase
+    logging: *logging
+
+networks:
+  web: {}
+  supabase:
+    # deploy/supabase/install.sh로 띄운 Supabase 스택의 기본 네트워크 (프로젝트 이름 supabase)
+    external: true
+    name: supabase_default
+
+volumes:
+  app-cache: {}
+  caddy-data: {}
+  caddy-config: {}

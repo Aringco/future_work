@@ -1,5 +1,7 @@
 # Google 로그인·계정 동기화 설정 (Supabase)
 
+> 이 문서는 **Supabase 클라우드 + Render** 구성입니다. 자체 서버(tupd.site)로 옮길 때는 [`self-hosting.md`](self-hosting.md)를 보세요.
+
 로그인하면 달력·연간 계획·관심 종목·내 발자취 기록·내 공간 화면 설정이 Supabase(Postgres)에 저장되어 여러 기기에서 같은 내용을 봅니다.
 아래 설정을 하지 않으면 로그인 메뉴가 보이지 않고, **내 공간에 담기 →**가 브라우저 localStorage에 바로 저장합니다.
 

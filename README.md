@@ -100,6 +100,16 @@ npm run toeic:fallback   # 현재 공식 페이지를 읽어 앞으로 6개월�
 - **내 공간**(`/my`) 위쪽에서 계정·동기화 상태를 보고, 맨 아래 **데이터 관리**에서 **JSON 내보내기**로 백업, **JSON 가져오기**로 복원(합치기 또는 덮어쓰기), 데이터 초기화를 합니다.
 - 저장 데이터가 손상되면 `career-dashboard:corrupt:<시각>` 키로 원본을 보관한 뒤 빈 상태로 시작합니다.
 
+## 배포 — 자체 서버 (tupd.site)
+
+개인 서버 한 대에 앱(Docker)과 Supabase(로그인·DB, 공식 Docker 구성)를 함께 띄웁니다. 순서·백업·데이터 이전·되돌리기는 [`docs/self-hosting.md`](docs/self-hosting.md)를 따르세요.
+
+```bash
+bash deploy/scripts/server-check.sh     # 서버 점검
+bash deploy/supabase/install.sh         # Supabase 설치·설정
+bash deploy/scripts/deploy-app.sh       # 앱 빌드·실행 (업데이트도 같은 명령)
+```
+
 ## 배포 (Render 파일럿)
 
 저장소에 `render.yaml`(Blueprint)이 있어 Render가 설정을 자동으로 읽습니다.
@@ -126,6 +136,8 @@ npm run toeic:fallback   # 현재 공식 페이지를 읽어 앞으로 6개월�
 
 - [`ROADMAP.md`](ROADMAP.md): 개발 로드맵과 Phase별 완료 기준
 - [`docs/api-notes.md`](docs/api-notes.md): 실제 호출로 확인한 API 스펙 (필드, 코드표, 오류 형식)
+- [`docs/self-hosting.md`](docs/self-hosting.md): 자체 서버로 옮기기 (Docker, 자체 호스팅 Supabase, 백업·복원)
+- [`docs/supabase-setup.md`](docs/supabase-setup.md): Supabase 클라우드 + Render 구성의 Google 로그인 설정
 
 ## 데이터 출처
 

@@ -1,0 +1,34 @@
+# Caddy: HTTPS 인증서(Let's Encrypt)를 자동으로 받고 갱신한다.
+# 도메인은 deploy/.env의 APP_DOMAIN(예: tupd.site), API_DOMAIN(예: api.tupd.site)
+
+# 앱
+{$APP_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy app:3000
+}
+
+# www → 기본 도메인
+www.{$APP_DOMAIN} {
+	redir https://{$APP_DOMAIN}{uri} permanent
+}
+
+# 자체 호스팅 Supabase: 앱이 쓰는 로그인(/auth/v1)과 데이터(/rest/v1)만 공개한다.
+# 관리 화면(Studio)·저장소·실시간 등은 막고, Studio는 SSH 터널로만 연다 (docs/self-hosting.md).
+{$API_DOMAIN} {
+	encode zstd gzip
+	header -Server
+
+	@public path /auth/v1/* /rest/v1/*
+	handle @public {
+		reverse_proxy api-gw:8000
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}
