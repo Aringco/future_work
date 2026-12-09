@@ -652,7 +652,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 
 **커밋 / push**: `chore(deploy): render blueprint and deploy check` → push
 
-### Phase 11 — 자체 서버 이전 (tupd.site)
+### Phase 11 — 자체 서버 이전 (career.tupd.site)
 
 > Render + Supabase 클라우드 → 개인 서버 한 대 (Xeon E5-2667, 64GB). 앱은 Docker, Supabase는 공식 Docker 구성(`self-hosted/v0.8.6`)을 그대로 써서 코드 변경 없이 Google 로그인·RLS·사용자 ID를 유지한다. 절차: `docs/self-hosting.md`.
 
@@ -661,7 +661,7 @@ npm i -D "@types/node@^24" vitest @vitejs/plugin-react jsdom @testing-library/re
 
 **완료 기준** (사용자: 서버·DNS·공유기·Google 콘솔)
 - [ ] `server-check.sh` 문제 0건
-- [ ] `https://tupd.site`에서 `check:deploy` 9/9, Google 로그인·동기화 확인
+- [ ] `https://career.tupd.site`에서 `check:deploy` 9/9, Google 로그인·동기화 확인
 - [ ] 클라우드 데이터 이전, 매일 백업 타이머·서버 밖 사본
 - [ ] 1주 병행 후 Render·Supabase 클라우드 정리
 

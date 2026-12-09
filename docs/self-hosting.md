@@ -1,4 +1,4 @@
-# 자체 서버로 옮기기 (tupd.site)
+# 자체 서버로 옮기기 (career.tupd.site)
 
 Render(앱 호스팅)와 Supabase 클라우드(로그인·DB)에서 **개인 서버 한 대**로 옮기는 방법입니다.
 앱 코드는 그대로이고, Supabase를 공식 Docker 구성으로 서버에 직접 띄웁니다. 그래서 Google 로그인·데이터 동기화·행 단위 보안(RLS)이 지금과 똑같이 동작하고, 사용자 ID도 그대로 옮겨집니다.
@@ -7,8 +7,8 @@ Render(앱 호스팅)와 Supabase 클라우드(로그인·DB)에서 **개인 서
 
 ```
 인터넷 ──443──▶ Caddy (HTTPS 인증서 자동)
-                ├─ tupd.site        ──▶ app (Next.js, Docker)
-                └─ api.tupd.site    ──▶ Supabase API 게이트웨이 ──▶ auth(Google 로그인) · rest(데이터)
+                ├─ career.tupd.site      ──▶ app (Next.js, Docker)
+                └─ api.career.tupd.site  ──▶ Supabase API 게이트웨이 ──▶ auth(Google 로그인) · rest(데이터)
                      (/auth/v1, /rest/v1만 공개. 관리 화면 Studio는 SSH 터널로만)
                                                    └─ Postgres (서버 디스크, 매일 백업)
 ```
@@ -41,7 +41,7 @@ Render(앱 호스팅)와 Supabase 클라우드(로그인·DB)에서 **개인 서
 - **서버 OS**: Ubuntu 24.04 LTS 서버판을 권장합니다. Xeon E5-2667(v1/v2)은 AVX2가 없어서 x86-64-v3 전용 OS(예: RHEL 10 계열)나 이미지는 "Illegal instruction"으로 실패합니다. Ubuntu 24.04·Debian 12는 문제없습니다.
 - **GPU**: 이 서비스는 GPU를 쓰지 않습니다. NVIDIA 드라이버·툴킷은 설치하지 않아도 됩니다.
 - **사양**: 64GB RAM이면 Supabase 전체(약 3~4GB 사용)와 앱을 여유 있게 돌립니다. 디스크는 이미지·DB·백업으로 20GB 이상 비워 두세요.
-- **도메인**: `tupd.site`(앱), `api.tupd.site`(로그인·DB API), `www.tupd.site`(→ tupd.site로 이동).
+- **도메인**: `career.tupd.site`(앱), `api.career.tupd.site`(로그인·DB API). `deploy/.env`의 `APP_DOMAIN`·`API_DOMAIN`으로 정하며, 다른 이름을 쓰면 이 문서의 주소도 그 이름으로 바꿔 읽으세요. www 주소는 쓰지 않습니다(필요하면 `deploy/Caddyfile` 맨 위 주석 참고).
 
 ## 2. 서버 준비 (한 번)
 
@@ -69,13 +69,12 @@ sudo ufw enable
 
 ## 3. 도메인·공유기
 
-1. **DNS** (도메인을 산 곳의 DNS 관리 화면): 세 레코드 모두 서버의 공인 IP로.
+1. **DNS** (tupd.site의 DNS 관리 화면): 두 레코드 모두 서버의 공인 IP로.
 
    | 유형 | 이름 | 값 |
    |---|---|---|
-   | A | `@` (tupd.site) | 서버 공인 IP |
-   | A | `www` | 서버 공인 IP |
-   | A | `api` | 서버 공인 IP |
+   | A | `career` (career.tupd.site) | 서버 공인 IP |
+   | A | `api.career` (api.career.tupd.site) | 서버 공인 IP |
 
    공인 IP가 바뀌는 회선(일반 가정용)이면 DDNS를 쓰거나, 도메인 관리 업체의 API로 IP를 자동 갱신해야 합니다.
 2. **공유기 포트 포워딩**: 외부 80·443(TCP, 443은 UDP도) → 서버 내부 IP의 같은 포트. 서버 내부 IP는 공유기에서 고정 할당하세요.
@@ -85,9 +84,18 @@ sudo ufw enable
 
 Google Cloud Console → **API 및 서비스 → 사용자 인증 정보 → 기존 OAuth 클라이언트(웹)** 를 엽니다. 전환이 끝날 때까지 **예전 값은 지우지 말고 추가만** 하세요.
 
-- 승인된 JavaScript 원본: `https://tupd.site` 추가
-- 승인된 리디렉션 URI: `https://api.tupd.site/auth/v1/callback` 추가
-- **브랜딩**: 애플리케이션 홈페이지 `https://tupd.site`, 개인정보처리방침 `https://tupd.site/privacy`, 서비스 약관 `https://tupd.site/terms`, 승인된 도메인에 `tupd.site` 추가. (브랜딩을 바꾸면 Google 확인을 다시 거칠 수 있습니다)
+| 항목 | 값 |
+|---|---|
+| 승인된 JavaScript 원본 (추가) | `https://career.tupd.site` |
+| 승인된 리디렉션 URI (추가) | `https://api.career.tupd.site/auth/v1/callback` |
+| 브랜딩: 애플리케이션 홈페이지 | `https://career.tupd.site` |
+| 브랜딩: 개인정보처리방침 | `https://career.tupd.site/privacy` |
+| 브랜딩: 서비스 약관 | `https://career.tupd.site/terms` |
+| 브랜딩: 승인된 도메인 (추가) | `tupd.site` |
+
+- **승인된 도메인은 하위 도메인이 아니라 등록한 도메인(`tupd.site`)만** 넣습니다. `career.tupd.site`·`api.career.tupd.site` 같은 하위 도메인은 자동으로 포함됩니다. 반면 JavaScript 원본과 리디렉션 URI는 하위 도메인까지 정확한 전체 주소여야 합니다.
+- 리디렉션 URI는 앱 주소가 아니라 **로그인 서버 주소**(`api.career.tupd.site`)입니다.
+- 브랜딩을 바꾸면 Google이 `tupd.site` 소유 확인(Google Search Console에서 DNS TXT 레코드 추가)을 요구할 수 있습니다.
 
 클라이언트 ID와 보안 비밀번호는 다음 단계에서 설치 스크립트가 물어봅니다. 보안 비밀번호를 잃어버렸으면 같은 클라이언트에 새 비밀번호를 추가하세요.
 
@@ -112,7 +120,7 @@ bash deploy/supabase/install.sh
 
 - Google OAuth **클라이언트 ID**와 **보안 비밀번호**를 물어봅니다(보안 비밀번호는 입력이 보이지 않음).
 - 공식 Supabase 구성(`self-hosted/v0.8.6`)을 `/opt/supabase`에 받고, 비밀 값(JWT·DB 비밀번호·대시보드 비밀번호 등)을 **새로 만들어** `/opt/supabase/.env`에 씁니다. 화면에는 출력하지 않습니다.
-- 이메일·전화·익명 가입은 끄고 Google 로그인만 켭니다. 로그인 후 돌아올 주소는 `https://tupd.site/**`입니다.
+- 이메일·전화·익명 가입은 끄고 Google 로그인만 켭니다. 로그인 후 돌아올 주소는 `https://career.tupd.site/**`입니다.
 - 이 앱의 테이블(`user_data`)과 보안 정책(RLS)을 만들고, 앱 설정(`deploy/.env`)에 Supabase 주소와 공개 키를 채웁니다.
 - 여러 번 실행해도 안전합니다. 이미 만든 비밀 값은 바꾸지 않습니다.
 
@@ -145,7 +153,7 @@ bash deploy/scripts/deploy-app.sh
 
 - `deploy-app.sh`는 최신 코드 받기 → 이미지 빌드 → 교체 → 상태 확인까지 합니다. 처음 실행하면 Caddy가 Let's Encrypt 인증서를 받습니다(DNS·포트 포워딩이 맞아야 함).
 - 자체 서버 빌드는 개인정보처리방침이 **자체 서버 운영 내용**(데이터는 운영자의 국내 서버, 국외 이전은 Google 로그인만)으로 바뀝니다. Render 빌드는 지금 내용 그대로입니다.
-- 확인: 개발 PC에서 `npm run check:deploy -- https://tupd.site` (9개 항목 모두 ✅면 정상).
+- 확인: 개발 PC에서 `npm run check:deploy -- https://career.tupd.site` (9개 항목 모두 ✅면 정상).
 
 ## 8. 데이터 옮기기
 
@@ -172,7 +180,7 @@ bash deploy/scripts/migrate-from-cloud.sh
 ## 9. 전환 순서와 되돌리기
 
 1. **7일 전 알림**: 지금 개인정보처리방침은 "내용이 바뀌면 시행 7일 전부터 알린다"고 약속합니다. 이번 이전으로 수탁자(Supabase·Render)와 국외 이전 내용이 바뀌므로, 지금 사이트(Render)에서 이전 날짜와 바뀌는 내용을 먼저 알리고, `deploy/.env`의 `LEGAL_EFFECTIVE_DATE`를 그 알림으로부터 **7일 이상 뒤**로 정합니다.
-2. 자체 서버에서 6·7절까지 끝내고, **클라우드에 없는 Google 계정**(또는 로그인 없이)으로 `https://tupd.site`의 화면·담기·로그인을 확인합니다.
+2. 자체 서버에서 6·7절까지 끝내고, **클라우드에 없는 Google 계정**(또는 로그인 없이)으로 `https://career.tupd.site`의 화면·담기·로그인을 확인합니다.
 3. 8절로 데이터를 옮긴 뒤, 평소 계정으로 로그인해 일정·계획이 그대로 보이는지 확인합니다.
 4. 사용자에게 새 주소를 알립니다. (Render 주소는 그대로 두면 계속 Supabase 클라우드를 씁니다. 그 사이 클라우드에서 바뀐 데이터는 옮겨지지 않으므로, 알린 뒤에는 예전 주소에서 고치지 않도록 안내하세요)
 5. **1주일 정도 Render와 Supabase 클라우드를 그대로 둡니다** (되돌릴 길). 문제가 생기면 사용자에게 예전 주소를 다시 안내하면 됩니다.
@@ -218,8 +226,8 @@ sudo systemctl start career-backup && journalctl -u career-backup -n 20   # 지�
 |---|---|
 | 컨테이너가 `Illegal instruction`으로 꺼짐 | CPU가 이미지에 맞지 않음. `server-check.sh`의 CPU 항목, OS를 Ubuntu 24.04로 |
 | HTTPS 인증서가 안 나옴 | DNS가 서버 IP를 가리키는지, 공유기 80·443 포워딩, 통신사 80 차단 여부 (`… logs caddy`) |
-| `tupd.site`가 502 | 앱이 아직 시작 중이거나 오류: `… ps`, `… logs app` |
-| 로그인 후 `redirect_uri_mismatch` | Google 클라이언트의 리디렉션 URI에 `https://api.tupd.site/auth/v1/callback`이 정확히 있는지 |
-| 로그인 후 앱으로 안 돌아옴 | `/opt/supabase/.env`의 `SITE_URL`·`ADDITIONAL_REDIRECT_URLS`가 `https://tupd.site`인지 → `cd /opt/supabase && docker compose up -d auth` |
+| `career.tupd.site`가 502 | 앱이 아직 시작 중이거나 오류: `… ps`, `… logs app` |
+| 로그인 후 `redirect_uri_mismatch` | Google 클라이언트의 리디렉션 URI에 `https://api.career.tupd.site/auth/v1/callback`이 정확히 있는지 |
+| 로그인 후 앱으로 안 돌아옴 | `/opt/supabase/.env`의 `SITE_URL`·`ADDITIONAL_REDIRECT_URLS`가 `https://career.tupd.site`인지 → `cd /opt/supabase && docker compose up -d auth` |
 | 로그인은 되는데 저장이 안 됨 | `bash deploy/supabase/apply-migrations.sh`로 테이블·정책 확인, `docker compose logs rest` |
 | 앱의 공개 키를 바꿨는데 그대로 | `NEXT_PUBLIC_*`는 빌드 때 들어갑니다. `deploy-app.sh --no-pull`로 다시 빌드 |

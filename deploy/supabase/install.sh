@@ -91,7 +91,7 @@ env_set "$SB_ENV" SUPABASE_PUBLIC_URL "https://$API_DOMAIN"
 env_set "$SB_ENV" API_EXTERNAL_URL "https://$API_DOMAIN/auth/v1"
 env_set "$SB_ENV" SITE_URL "https://$APP_DOMAIN"
 # 로그인 후 돌아올 수 있는 주소 (로그인을 시작한 페이지로 돌아오므로 /** 까지)
-env_set "$SB_ENV" ADDITIONAL_REDIRECT_URLS "https://$APP_DOMAIN/**,https://www.$APP_DOMAIN/**"
+env_set "$SB_ENV" ADDITIONAL_REDIRECT_URLS "https://$APP_DOMAIN/**"
 # Google 로그인만 쓴다
 env_set "$SB_ENV" ENABLE_EMAIL_SIGNUP false
 env_set "$SB_ENV" ENABLE_EMAIL_AUTOCONFIRM false

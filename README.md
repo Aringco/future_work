@@ -100,7 +100,7 @@ npm run toeic:fallback   # 현재 공식 페이지를 읽어 앞으로 6개월�
 - **내 공간**(`/my`) 위쪽에서 계정·동기화 상태를 보고, 맨 아래 **데이터 관리**에서 **JSON 내보내기**로 백업, **JSON 가져오기**로 복원(합치기 또는 덮어쓰기), 데이터 초기화를 합니다.
 - 저장 데이터가 손상되면 `career-dashboard:corrupt:<시각>` 키로 원본을 보관한 뒤 빈 상태로 시작합니다.
 
-## 배포 — 자체 서버 (tupd.site)
+## 배포 — 자체 서버 (career.tupd.site)
 
 개인 서버 한 대에 앱(Docker)과 Supabase(로그인·DB, 공식 Docker 구성)를 함께 띄웁니다. 순서·백업·데이터 이전·되돌리기는 [`docs/self-hosting.md`](docs/self-hosting.md)를 따르세요.
 

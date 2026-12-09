@@ -1,5 +1,9 @@
 # Caddy: HTTPS 인증서(Let's Encrypt)를 자동으로 받고 갱신한다.
-# 도메인은 deploy/.env의 APP_DOMAIN(예: tupd.site), API_DOMAIN(예: api.tupd.site)
+# 도메인은 deploy/.env의 APP_DOMAIN(예: career.tupd.site), API_DOMAIN(예: api.career.tupd.site)
+# www 주소는 쓰지 않는다. 필요하면 아래처럼 블록을 추가하고 DNS에 그 주소도 등록한다:
+#   www.example.com {
+#   	redir https://{$APP_DOMAIN}{uri} permanent
+#   }
 
 # 앱
 {$APP_DOMAIN} {
@@ -11,11 +15,6 @@
 		-Server
 	}
 	reverse_proxy app:3000
-}
-
-# www → 기본 도메인
-www.{$APP_DOMAIN} {
-	redir https://{$APP_DOMAIN}{uri} permanent
 }
 
 # 자체 호스팅 Supabase: 앱이 쓰는 로그인(/auth/v1)과 데이터(/rest/v1)만 공개한다.

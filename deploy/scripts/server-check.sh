@@ -13,7 +13,7 @@ BAD=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 APP_DOMAIN="$(grep -E '^APP_DOMAIN=' "$REPO_ROOT/deploy/.env" 2>/dev/null | cut -d= -f2- || true)"
 API_DOMAIN="$(grep -E '^API_DOMAIN=' "$REPO_ROOT/deploy/.env" 2>/dev/null | cut -d= -f2- || true)"
-APP_DOMAIN="${APP_DOMAIN:-tupd.site}"
+APP_DOMAIN="${APP_DOMAIN:-career.tupd.site}"
 API_DOMAIN="${API_DOMAIN:-api.$APP_DOMAIN}"
 
 echo "== CPU =="
@@ -75,7 +75,7 @@ else
 fi
 public_ip="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
 [ -n "$public_ip" ] && echo "  이 서버의 공인 IP: $public_ip"
-for d in "$APP_DOMAIN" "$API_DOMAIN" "www.$APP_DOMAIN"; do
+for d in "$APP_DOMAIN" "$API_DOMAIN"; do
   ip="$(getent ahostsv4 "$d" 2>/dev/null | awk 'NR==1{print $1}')"
   if [ -z "$ip" ]; then
     bad "DNS: $d 가 아직 어떤 주소도 가리키지 않습니다 (A 레코드 추가)"
