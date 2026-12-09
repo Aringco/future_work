@@ -35,7 +35,8 @@ if [ -f "$SUPABASE_DIR/.env" ]; then
 fi
 
 # 보관 기간이 지난 백업 삭제 (비밀 값 사본은 최근 3개는 항상 남긴다)
-find "$BACKUP_DIR" -maxdepth 1 -type f \( -name 'db-*.dump' -o -name 'app-data-*.sql.gz' \) -mtime +"$KEEP_DAYS" -delete
+# (클라우드에서 옮겨 온 cloud-app-data-*·복원 전 사본도 같은 기간 — 개인정보처리방침의 백업 보관 기간과 맞춘다)
+find "$BACKUP_DIR" -maxdepth 1 -type f \( -name 'db-*.dump' -o -name 'app-data-*.sql.gz' -o -name 'cloud-app-data-*.sql.gz' \) -mtime +"$KEEP_DAYS" -delete
 ls -1t "$BACKUP_DIR"/supabase-env-*.env 2>/dev/null | tail -n +4 | while read -r f; do
   [ "$(find "$f" -mtime +"$KEEP_DAYS" -print)" ] && rm -f "$f"
 done

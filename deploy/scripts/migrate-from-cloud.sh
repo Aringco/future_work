@@ -15,6 +15,18 @@ BACKUP_DIR="${BACKUP_DIR:-/var/backups/career-dashboard}"
 DB_CONTAINER="${DB_CONTAINER:-supabase-db}"
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# 자체 서버에 이미 로그인한 사용자가 있으면 멈춘다.
+# 같은 Google 계정으로 먼저 로그인했다면 새 ID로 계정이 하나 더 생겨 있어서, 옮긴 데이터와 이어지지 않거나 넣기가 실패한다.
+local_users="$(docker exec "$DB_CONTAINER" psql -tA -U supabase_admin -d postgres -c 'select count(*) from auth.users')"
+if [ "$local_users" != "0" ] && [ "${1:-}" != "--force" ]; then
+  cat >&2 <<EOF
+ERROR: 자체 서버에 이미 사용자 ${local_users}명이 있습니다.
+클라우드에도 있는 Google 계정으로 먼저 로그인했다면, 관리 화면(Studio → Authentication → Users)에서 그 사용자를 지운 뒤 다시 실행하세요.
+겹치는 계정이 없다고 확실하면: bash $0 --force
+EOF
+  exit 1
+fi
+
 url="${CLOUD_DB_URL:-}"
 if [ -z "$url" ]; then
   read -r -s -p "클라우드 DB 접속 주소(Session pooler, 입력이 보이지 않음): " url
@@ -27,8 +39,9 @@ mkdir -p "$BACKUP_DIR"
 out="$BACKUP_DIR/cloud-app-data-$(date +%Y%m%d-%H%M%S).sql.gz"
 
 echo "===> 클라우드에서 내려받기 (auth.users, auth.identities, public.user_data)"
-# 자체 호스팅 DB 컨테이너의 pg_dump(17)를 쓴다. 주소는 환경변수로만 넘겨 명령줄에 남기지 않는다
-docker exec -e CLOUD_DB_URL="$url" "$DB_CONTAINER" sh -c \
+# 자체 호스팅 DB 컨테이너의 pg_dump(17)를 쓴다.
+# 주소(비밀번호 포함)는 값 없이 -e 이름만 넘겨 환경변수로 전달한다 (ps 등 프로세스 목록에 보이지 않게)
+CLOUD_DB_URL="$url" docker exec -e CLOUD_DB_URL "$DB_CONTAINER" sh -c \
   'pg_dump "$CLOUD_DB_URL" --data-only --column-inserts --table=auth.users --table=auth.identities --table=public.user_data' |
   gzip >"$out"
 unset url
@@ -39,6 +52,7 @@ echo "===> 받음: 사용자 ${users}명, 사용자 데이터 ${rows}행 → $ou
 [ "$users" -gt 0 ] || { echo "ERROR: 사용자를 하나도 받지 못했습니다. 주소·비밀번호를 확인하세요." >&2; exit 1; }
 
 echo "===> 자체 호스팅 DB에 넣기"
+echo "     (받은 파일 $out 은 다른 백업처럼 14일 뒤 자동 삭제됩니다)"
 if ! bash "$SCRIPTS/restore-db.sh" "$out"; then
   cat >&2 <<'EOF'
 
