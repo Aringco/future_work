@@ -7,6 +7,8 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { srOnly } from "@/components/ui/a11y";
@@ -15,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState, SkeletonRows } from "@/components/ui/Feedback";
 import { Modal } from "@/components/ui/Modal";
 import { Section } from "@/components/ui/Section";
+import { SplitPane } from "@/components/ui/SplitPane";
 import { CATEGORY_META, CATEGORY_ORDER, SOURCE_LABEL, eventColor, userEventToFullCalendar } from "@/lib/calendar/to-events";
 import { addDays, daysUntil, dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
 import type { EventSource, UserEvent } from "@/types/user-data";
@@ -34,7 +37,7 @@ export function ColorDot({ color, size = 10 }: { color: string; size?: number })
   return <Box component="span" aria-hidden="true" sx={{ display: "inline-block", width: size, height: size, flexShrink: 0, borderRadius: "3px", bgcolor: color }} />;
 }
 
-export interface CalendarSectionProps {
+export interface ScheduleSectionProps {
   events: UserEvent[];
   loaded: boolean;
   /** 숨긴 출처 (다가오는 일정과 함께 쓴다) */
@@ -45,14 +48,50 @@ export interface CalendarSectionProps {
   focus?: { date: string; nonce: number } | null;
 }
 
-/** 내 일정 달력 (출처별 보기 + 색상 범례) */
-export function CalendarSection({ events, loaded, hidden, onToggleSource, onSelect, onPickDate, focus }: CalendarSectionProps) {
+/**
+ * 내 일정: 한 상자 안에 [달력 | 다가오는 일정]. 가운데 막대를 끌어 너비를 바꾼다 (좁은 화면은 위아래).
+ * 달력 아래(같은 슬라이드)에 일정 추가 폼이 있어 날짜를 누르면 그쪽으로 내려간다.
+ */
+export function ScheduleSection(props: ScheduleSectionProps) {
+  const theme = useTheme();
+  // 좁은 화면(md 미만)은 합치지 않고 카드 두 장으로: [내 일정 달력] / [다가오는 일정]
+  const narrow = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
+  const upcoming = { events: props.events, loaded: props.loaded, hidden: props.hidden, onSelect: props.onSelect };
+  if (narrow) {
+    return (
+      <Stack spacing={3}>
+        <Section id="calendar" title="내 일정" description="담은 일정과 직접 추가한 일정 · 날짜를 누르면 아래 일정 추가로 이동합니다">
+          <CalendarPanel {...props} />
+        </Section>
+        <Section id="upcoming" title={`다가오는 일정 (${UPCOMING_DAYS}일 이내)`} description="누르면 일정 상세를 봅니다">
+          <UpcomingList {...upcoming} />
+        </Section>
+      </Stack>
+    );
+  }
+  return (
+    <Section id="calendar" title="내 일정" description="담은 일정과 직접 추가한 일정 · 날짜를 누르면 아래 일정 추가로 이동합니다">
+      <SplitPane
+        storageKey="career-dashboard:split:schedule"
+        label="달력과 다가오는 일정 너비 조절"
+        defaultRatio={0.64}
+        min={0.45}
+        max={0.8}
+        left={<CalendarPanel {...props} />}
+        right={<UpcomingPanel {...upcoming} />}
+      />
+    </Section>
+  );
+}
+
+/** 달력 (출처별 보기 + 색상 범례) */
+function CalendarPanel({ events, loaded, hidden, onToggleSource, onSelect, onPickDate, focus }: ScheduleSectionProps) {
   const visible = useMemo(() => events.filter((e) => !hidden.has(e.source)), [events, hidden]);
   const fcEvents = useMemo(() => visible.map(userEventToFullCalendar), [visible]);
   const counts = useMemo(() => Object.fromEntries(SOURCES.map((s) => [s, events.filter((e) => e.source === s).length])) as Record<EventSource, number>, [events]);
 
   return (
-    <Section id="calendar" title="내 일정" description="담은 일정과 직접 추가한 일정 · 날짜를 누르면 일정 추가로 이동합니다">
+    <>
       <Stack direction="row" useFlexGap sx={{ mb: 1.5, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
         <Box component="fieldset" sx={{ position: "relative", border: 0, m: 0, p: 0, display: "flex", flexWrap: "wrap", columnGap: 1.5 }}>
           <Box component="legend" sx={srOnly}>
@@ -87,19 +126,34 @@ export function CalendarSection({ events, loaded, hidden, onToggleSource, onSele
       <div className="career-calendar">
         {loaded ? <CalendarView events={fcEvents} onEventClick={onSelect} onDateClick={onPickDate} focus={focus} /> : <SkeletonRows rows={5} />}
       </div>
-    </Section>
+    </>
   );
 }
 
-export interface UpcomingSectionProps {
+interface UpcomingPanelProps {
   events: UserEvent[];
   loaded: boolean;
   hidden: ReadonlySet<EventSource>;
   onSelect: (id: string) => void;
 }
 
-/** 다가오는 일정 (오늘부터 30일, 달력 오른쪽) */
-export function UpcomingSection({ events, loaded, hidden, onSelect }: UpcomingSectionProps) {
+/** 다가오는 일정 (오늘부터 30일, 달력 오른쪽) — 제목 포함 */
+function UpcomingPanel(props: UpcomingPanelProps) {
+  return (
+    <Box component="section" id="upcoming" aria-labelledby="upcoming-title">
+      <Typography component="h3" id="upcoming-title" sx={{ fontSize: 16, fontWeight: 700 }}>
+        다가오는 일정 ({UPCOMING_DAYS}일 이내)
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, mb: 1.5 }}>
+        누르면 일정 상세를 봅니다
+      </Typography>
+      <UpcomingList {...props} />
+    </Box>
+  );
+}
+
+/** 다가오는 일정 목록 */
+function UpcomingList({ events, loaded, hidden, onSelect }: UpcomingPanelProps) {
   const today = todayKST();
   const upcoming = useMemo(() => {
     const until = addDays(today, UPCOMING_DAYS);
@@ -110,7 +164,7 @@ export function UpcomingSection({ events, loaded, hidden, onSelect }: UpcomingSe
   }, [events, hidden, today]);
 
   return (
-    <Section id="upcoming" title={`다가오는 일정 (${UPCOMING_DAYS}일 이내)`} description="누르면 일정 상세를 봅니다">
+    <>
       {!loaded ? (
         <SkeletonRows rows={4} />
       ) : upcoming.length === 0 ? (
@@ -138,7 +192,7 @@ export function UpcomingSection({ events, loaded, hidden, onSelect }: UpcomingSe
           })}
         </Box>
       )}
-    </Section>
+    </>
   );
 }
 

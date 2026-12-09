@@ -29,6 +29,8 @@ export interface SpaceDeckProps {
   slides: Slide[];
   /** 보이는 슬라이드 id (순서는 slides 기준) */
   visible: string[];
+  /** 설정에서 고른 슬라이드 (톱니바퀴 메뉴의 체크). 필요한 동작 때문에 잠깐 열린 화면은 visible에만 있다. 없으면 visible */
+  chosen?: string[];
   active: string;
   onActive: (id: string) => void;
   home: string;
@@ -41,7 +43,7 @@ export interface SpaceDeckProps {
  * 오른쪽 위 집 아이콘: 지금 슬라이드를 첫 화면으로 · 톱니바퀴: 보일 슬라이드 고르기.
  * 모든 슬라이드를 계속 그려 두고(입력 중인 내용·달력 상태 유지) 안 보이는 장은 inert로 숨긴다.
  */
-export function SpaceDeck({ slides, visible, active, onActive, home, onHome, onVisibleChange }: SpaceDeckProps) {
+export function SpaceDeck({ slides, visible, chosen = visible, active, onActive, home, onHome, onVisibleChange }: SpaceDeckProps) {
   const uid = useId();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -67,9 +69,9 @@ export function SpaceDeck({ slides, visible, active, onActive, home, onHome, onV
   };
 
   const toggleVisible = (id: string) => {
-    const on = visible.includes(id);
-    if (on && visible.length <= 1) return; // 마지막 한 장은 끌 수 없다
-    onVisibleChange(on ? visible.filter((v) => v !== id) : slides.map((s) => s.id).filter((s) => s === id || visible.includes(s)));
+    const on = chosen.includes(id);
+    if (on && chosen.length <= 1) return; // 마지막 한 장은 끌 수 없다
+    onVisibleChange(on ? chosen.filter((v) => v !== id) : slides.map((s) => s.id).filter((s) => s === id || chosen.includes(s)));
   };
 
   return (
@@ -79,7 +81,7 @@ export function SpaceDeck({ slides, visible, active, onActive, home, onHome, onV
           <ChevronLeftIcon />
         </IconButton>
         <Stack direction="row" role="tablist" aria-label="화면 고르기" onKeyDown={onTabKey} sx={{ flex: 1, minWidth: 0, gap: 0.5, overflowX: "auto", scrollbarWidth: "none" }}>
-          {shown.map((s, i) => {
+          {shown.map((s) => {
             const selected = s.id === current?.id;
             return (
               <ButtonBase
@@ -106,9 +108,6 @@ export function SpaceDeck({ slides, visible, active, onActive, home, onHome, onV
                   "&:hover": { bgcolor: selected ? "var(--app-brand-soft-hover)" : "action.hover" },
                 }}
               >
-                <Box component="span" aria-hidden="true" sx={{ mr: 0.75, fontVariantNumeric: "tabular-nums", opacity: 0.7 }}>
-                  {i + 1}
-                </Box>
                 {s.title}
                 {s.id === home && <HomeIcon aria-label="첫 화면" sx={{ fontSize: 15, ml: 0.5 }} />}
               </ButtonBase>
@@ -137,9 +136,9 @@ export function SpaceDeck({ slides, visible, active, onActive, home, onHome, onV
             보일 화면 (최소 1개)
           </Typography>
           {slides.map((s) => {
-            const on = visible.includes(s.id);
+            const on = chosen.includes(s.id);
             return (
-              <MenuItem key={s.id} role="menuitemcheckbox" aria-checked={on} onClick={() => toggleVisible(s.id)} disabled={on && visible.length <= 1} dense>
+              <MenuItem key={s.id} role="menuitemcheckbox" aria-checked={on} onClick={() => toggleVisible(s.id)} disabled={on && chosen.length <= 1} dense>
                 <ListItemIcon>
                   <Checkbox edge="start" size="small" checked={on} tabIndex={-1} disableRipple sx={{ p: 0 }} />
                 </ListItemIcon>

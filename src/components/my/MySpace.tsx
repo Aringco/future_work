@@ -12,7 +12,7 @@ import NextLink from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SYNC_LABEL, UserAvatar, useSignOutFlow } from "@/components/AccountButton";
 import { SpaceDeck, type Slide } from "@/components/my/SpaceDeck";
-import { CalendarSection, EventDetailModal, UpcomingSection } from "@/components/sections/CalendarSection";
+import { EventDetailModal, ScheduleSection } from "@/components/sections/CalendarSection";
 import { EventFormSection } from "@/components/sections/EventFormSection";
 import { BackupControls, ThisMonthPlan, YearPlanSection } from "@/components/sections/YearPlanSection";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -40,7 +40,7 @@ function formatSyncedAt(iso: string | null): string {
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 /**
- * 내 공간: 계정 · 슬라이드(내 일정 / 이번 달 계획·일정 추가 / 연간 월별 계획) · 데이터 관리(항상 아래).
+ * 내 공간: 계정 · 슬라이드(내 일정: 달력·다가오는 일정·일정 추가 / 월별 계획: 이번 달·연간) · 데이터 관리(항상 아래).
  * 로그인 기능이 설정되어 있으면 로그인해야 쓸 수 있고, 설정되지 않았으면 이 브라우저 데이터로 동작한다.
  */
 export function MySpace() {
@@ -164,14 +164,16 @@ function AccountBar() {
   );
 }
 
-const SLIDE_IDS = ["schedule", "plan", "year"] as const;
-const SLIDE_TITLE: Record<(typeof SLIDE_IDS)[number], string> = { schedule: "내 일정", plan: "이번 달 계획 · 일정 추가", year: "연간 월별 계획" };
-
-/** 두 칸 (좁은 화면에서는 위아래) */
-const twoCols = (left: string, right: string) => ({ display: "grid", gap: 3, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: `minmax(0, ${left}) minmax(0, ${right})` } }) as const;
+/**
+ * 슬라이드 id. 예전 세 장(schedule·plan·year) 중 "year"는 "plan"에 합쳐졌다.
+ * 저장된 설정의 "year"는 아래 LEGACY로 "plan"으로 읽는다.
+ */
+const SLIDE_IDS = ["schedule", "plan"] as const;
+const SLIDE_TITLE: Record<(typeof SLIDE_IDS)[number], string> = { schedule: "내 일정", plan: "월별 계획" };
+const LEGACY: Record<string, (typeof SLIDE_IDS)[number]> = { year: "plan" };
 
 /**
- * 슬라이드: ① 내 일정 [달력 | 다가오는 일정] ② [이번 달 계획 | 일정 추가] ③ 연간 월별 계획.
+ * 슬라이드: ① 내 일정 [달력 | 다가오는 일정] + 아래 일정 추가 ② 월별 계획: 이번 달 계획 + 아래 연간 월별 계획.
  * 기능을 더하면 SLIDE_IDS와 slides에 한 장씩 추가한다 (설정·첫 화면은 id로 저장).
  */
 function Workspace() {
@@ -186,13 +188,16 @@ function Workspace() {
 
   // ── 슬라이드 설정 (계정에 저장) ──
   const prefs = ud.data.space ?? {};
+  const canon = (id: string | undefined) => (id ? (LEGACY[id] ?? id) : id);
   const known = (id: string | undefined): id is string => !!id && (SLIDE_IDS as readonly string[]).includes(id);
-  const hiddenKey = (prefs.hidden ?? []).join(",");
+  // 예전 설정의 "year"를 숨겼다면 그것만으로 "plan"까지 숨기지는 않는다 (이번 달 계획이 함께 있으므로)
+  const hiddenKey = (prefs.hidden ?? []).filter((id) => !LEGACY[id]).join(",");
   const visibleBase = useMemo(() => {
     const saved = SLIDE_IDS.filter((id) => !hiddenKey.split(",").includes(id));
     return saved.length ? saved : [...SLIDE_IDS];
   }, [hiddenKey]);
-  const home = known(prefs.home) && visibleBase.includes(prefs.home as (typeof SLIDE_IDS)[number]) ? prefs.home : visibleBase[0];
+  const savedHome = canon(prefs.home);
+  const home = known(savedHome) && visibleBase.includes(savedHome as (typeof SLIDE_IDS)[number]) ? savedHome : visibleBase[0];
   // 숨긴 화면으로 가야 하는 동작(예: 날짜 눌러 일정 추가)이면 이번 방문 동안만 잠깐 보인다
   const [forced, setForced] = useState<string[]>([]);
   const visible = SLIDE_IDS.filter((id) => visibleBase.includes(id) || forced.includes(id));
@@ -227,7 +232,7 @@ function Workspace() {
   const startEdit = useCallback(
     (id: string) => {
       setEditingId(id);
-      goTo("plan", "add-event");
+      goTo("schedule", "add-event");
     },
     [goTo],
   );
@@ -235,7 +240,7 @@ function Workspace() {
     (date: string) => {
       setEditingId(null);
       setPrefill({ date, nonce: Date.now() });
-      goTo("plan", "add-event");
+      goTo("schedule", "add-event");
     },
     [goTo],
   );
@@ -270,18 +275,8 @@ function Workspace() {
       id: "schedule",
       title: SLIDE_TITLE.schedule,
       content: (
-        <Box sx={twoCols("7fr", "5fr")}>
-          <CalendarSection events={ud.data.events} loaded={ud.loaded} hidden={hiddenSources} onToggleSource={toggleSource} onSelect={setSelectedId} onPickDate={pickDate} focus={calendarFocus} />
-          <UpcomingSection events={ud.data.events} loaded={ud.loaded} hidden={hiddenSources} onSelect={setSelectedId} />
-        </Box>
-      ),
-    },
-    {
-      id: "plan",
-      title: SLIDE_TITLE.plan,
-      content: (
-        <Box sx={twoCols("1fr", "1fr")}>
-          <ThisMonthPlan data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} onShowYear={() => goTo("year", "year-plan")} />
+        <Stack spacing={3}>
+          <ScheduleSection events={ud.data.events} loaded={ud.loaded} hidden={hiddenSources} onToggleSource={toggleSource} onSelect={setSelectedId} onPickDate={pickDate} focus={calendarFocus} />
           <EventFormSection
             editing={editingEvent}
             prefill={prefill}
@@ -293,13 +288,18 @@ function Workspace() {
             }}
             onCancelEdit={() => setEditingId(null)}
           />
-        </Box>
+        </Stack>
       ),
     },
     {
-      id: "year",
-      title: SLIDE_TITLE.year,
-      content: <YearPlanSection data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} />,
+      id: "plan",
+      title: SLIDE_TITLE.plan,
+      content: (
+        <Stack spacing={3}>
+          <ThisMonthPlan data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} onShowYear={() => scrollTo("year-plan")} />
+          <YearPlanSection data={ud.data} loaded={ud.loaded} setPlan={ud.setPlan} onFocusMonth={focusCalendar} />
+        </Stack>
+      ),
     },
   ];
 
@@ -321,6 +321,7 @@ function Workspace() {
         <SpaceDeck
           slides={slides}
           visible={visible}
+          chosen={visibleBase}
           active={current}
           onActive={choose}
           home={home}

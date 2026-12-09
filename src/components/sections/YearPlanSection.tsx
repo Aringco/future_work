@@ -115,11 +115,11 @@ export interface ThisMonthPlanProps {
   loaded: boolean;
   setPlan: (month: string, plan: MonthlyPlan) => void;
   onFocusMonth: (firstDay: string) => void;
-  /** 연간 월별 계획 보기 (슬라이드 이동) */
+  /** 연간 월별 계획 보기 (같은 화면 아래로 스크롤) */
   onShowYear: () => void;
 }
 
-/** 이번 달 계획만. [연간 계획 보기]로 연간 월별 계획 슬라이드로 간다 */
+/** 이번 달 계획만. [연간 계획 보기]로 바로 아래 연간 월별 계획으로 내려간다 */
 export function ThisMonthPlan({ data, loaded, setPlan, onFocusMonth, onShowYear }: ThisMonthPlanProps) {
   const today = todayKST();
   const key = today.slice(0, 7);
@@ -131,7 +131,7 @@ export function ThisMonthPlan({ data, loaded, setPlan, onFocusMonth, onShowYear 
       description="담은 일정은 목표(🚩)로 자동 표시 · 달력에서 지우면 함께 사라집니다"
       actions={
         <Button size="sm" onClick={onShowYear}>
-          연간 계획 보기 →
+          연간 계획 보기 ↓
         </Button>
       }
     >

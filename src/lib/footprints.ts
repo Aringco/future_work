@@ -11,9 +11,9 @@ export interface FootprintGroup {
   title: string;
   /** 시작일 순 */
   events: UserEvent[];
-  /** 대표 날짜: 시험은 첫 시험일, 채용은 접수 마감일, 직접 입력은 일정 마지막 날 */
+  /** 대표 날짜(마감일): 시험은 첫 시험일, 채용은 접수 마감일, 직접 입력은 일정 마지막 날 */
   date: string;
-  /** 대표 날짜가 오늘이거나 지났는지 */
+  /** 지난 일정인지: 마감일 다음 날부터 (마감 당일에는 아직 진행 중으로 본다. 예: 12월 9일 15:30 마감 → 12월 10일부터) */
   closed: boolean;
   layout?: "single" | "double";
   test?: string;
@@ -72,7 +72,7 @@ export function deriveGroups(events: UserEvent[], today: string): FootprintGroup
       date = evs.find((e) => e.category === "exam")?.start ?? lastDay(evs[evs.length - 1]);
     } else if (kind === "job") {
       const apply = evs.find((e) => /^(apply|deadline)$/.test(eventKind(e)));
-      date = apply ? lastDay(apply) : evs[0].start;
+      date = apply ? lastDay(apply) : lastDay(evs[0]);
     } else {
       date = lastDay(evs[0]);
     }
@@ -82,7 +82,7 @@ export function deriveGroups(events: UserEvent[], today: string): FootprintGroup
       title: groupTitle(evs[0], kind),
       events: evs,
       date,
-      closed: date <= today,
+      closed: date < today,
       ...(kind === "cert" ? { layout: evs.some((e) => eventKind(e).startsWith("practical")) ? ("double" as const) : ("single" as const) } : {}),
       ...(kind === "lang" ? { test: testOfKey(key) } : {}),
       ...(kind === "manual" ? { category: evs[0].category } : {}),

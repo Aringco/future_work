@@ -1,5 +1,5 @@
 /**
- * e2e-smoke.ts에서 이어서 실행하는 내 공간(/my) 검사 (슬라이드: 내 일정 · 이번 달 계획/일정 추가 · 연간 계획)와 내 발자취(/footprints).
+ * e2e-smoke.ts에서 이어서 실행하는 내 공간(/my) 검사 (슬라이드: 내 일정[달력|다가오는 일정 + 일정 추가] · 월별 계획[이번 달 + 연간])와 내 발자취(/footprints).
  * 전제: 내 공간 페이지가 열려 있고, e2e-smoke가 다가오는 토익 첫 회차(정기 접수·시험·성적 발표)를 담아 둔 상태.
  */
 import type { Page } from "playwright-core";
@@ -30,26 +30,31 @@ export async function run(page: Page, check: Check): Promise<void> {
 
 /** 첫 화면(집 아이콘)과 보일 화면(톱니바퀴) — 계정 데이터(space)에 저장되어 새로고침 후에도 유지 */
 async function deckPrefs(page: Page, check: Check) {
-  await slide(page, /연간 월별 계획/);
+  await slide(page, /월별 계획/);
   await page.getByRole("button", { name: "이 화면을 내 공간 첫 화면으로" }).click();
   await page.waitForTimeout(600);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("[role=tabpanel][data-active=true]").waitFor({ timeout: 30_000 });
-  check("첫 화면 지정 → 새로고침 후 그 화면부터", (await activeSlide(page)) === "year" && (await stored(page)).space?.home === "year", String(await activeSlide(page)));
+  check("첫 화면 지정 → 새로고침 후 그 화면부터", (await activeSlide(page)) === "plan" && (await stored(page)).space?.home === "plan", String(await activeSlide(page)));
+  check("슬라이드 막대에 번호 없이 이름만", JSON.stringify(await page.getByRole("tab").allTextContents()) === JSON.stringify(["내 일정", "월별 계획"]), (await page.getByRole("tab").allTextContents()).join(","));
 
   await page.getByRole("button", { name: "보일 화면 설정" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /이번 달 계획/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /내 일정/ }).click();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   const tabs = await page.getByRole("tab").count();
-  check("톱니바퀴: 화면 숨기기 → 슬라이드 2장", tabs === 2 && JSON.stringify((await stored(page)).space?.hidden) === JSON.stringify(["plan"]), `${tabs}장`);
-  // 숨긴 화면으로 가야 하는 동작(날짜 클릭 → 일정 추가)은 그 화면을 잠깐 보여 준다
-  await slide(page, /내 일정/);
-  await page.locator('#calendar td.fc-day:not(.fc-day-other)').first().click({ position: { x: 4, y: 4 } });
-  await page.waitForTimeout(600);
-  check("숨긴 화면도 필요한 동작에서는 열림", (await activeSlide(page)) === "plan" && (await page.getByRole("tab").count()) === 3);
+  check("톱니바퀴: 화면 숨기기 → 슬라이드 1장", tabs === 1 && JSON.stringify((await stored(page)).space?.hidden) === JSON.stringify(["schedule"]), `${tabs}장`);
+  // 숨긴 화면으로 가야 하는 동작(월 카드 일정 요약 → 달력)은 그 화면을 잠깐 보여 준다
+  const summary = page.locator("#year-plan").getByRole("button", { name: /월 일정 \d+건/ }).first();
+  if ((await summary.count()) > 0) {
+    await summary.click();
+    await page.waitForTimeout(600);
+    check("숨긴 화면도 필요한 동작에서는 열림", (await activeSlide(page)) === "schedule" && (await page.getByRole("tab").count()) === 2);
+  } else {
+    check("숨긴 화면도 필요한 동작에서는 열림 (이달 일정 요약 없음 → 건너뜀)", true);
+  }
   await page.getByRole("button", { name: "보일 화면 설정" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /이번 달 계획/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /내 일정/ }).click();
   await page.keyboard.press("Escape");
   await slide(page, /내 일정/);
   await page.getByRole("button", { name: "이 화면을 내 공간 첫 화면으로" }).click();
@@ -107,20 +112,23 @@ async function footprints(page: Page, check: Check) {
     ev("fp-written", shift(10), `written:${shift(10)}`, "필기·인성검사", "exam"),
     ev("fp-int", shift(30), `interview:${shift(30)}`, "면접", "exam"),
   ];
-  await page.evaluate(
-    ([k, evs]) => {
-      const d = JSON.parse(localStorage.getItem(k as string) ?? "{}");
-      d.events = [...(d.events ?? []), ...(evs as unknown[])];
-      localStorage.setItem(k as string, JSON.stringify(d));
-    },
-    [STORAGE_KEY, seeded] as const,
-  );
+  // 앱의 JSON 가져오기(합치기)로 넣는다. localStorage를 직접 고치면 앱이 페이지를 떠날 때 메모리의 데이터로 다시 저장해 지워진다
+  const dataSec = page.locator("#data");
+  await dataSec.scrollIntoViewIfNeeded();
+  const backup = { version: 1, events: seeded, plans: {}, seenJobIds: [], exportedAt: ts };
+  await dataSec.locator('input[type="file"]').setInputFiles({ name: "seed.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  await page.getByRole("dialog").getByRole("button", { name: "합치기" }).click();
+  await page.waitForTimeout(600);
+  const navBadge = page.getByRole("navigation", { name: "섹션 바로가기" }).getByRole("link", { name: /내 발자취 \(기록할 일정 \d+건\)/ });
+  await navBadge.waitFor({ timeout: 10_000 }).catch(() => {});
+  check("기록할 일정이 있으면 상단 내 발자취에 빨간 배지", (await navBadge.count()) === 1, (await navBadge.getAttribute("aria-label").catch(() => "")) ?? "없음");
   await page.getByRole("button", { name: /^(계정 메뉴|내 계정)/ }).click();
   await page.getByRole("menuitem", { name: "내 발자취" }).click();
   await page.waitForURL(/\/footprints$/, { timeout: 30_000 });
   await page.locator("#footprint-pending").waitFor({ timeout: 30_000 });
   const pending = page.locator("#footprint-pending");
-  check("내 발자취: 마감된 공고가 기록할 일정에", (await pending.getByText("[채용] E2E공사").count()) === 1);
+  await pending.getByText("[채용] E2E공사").first().waitFor({ timeout: 10_000 }).catch(() => {});
+  check("내 발자취: 마감된 공고가 기록할 일정에", (await pending.getByText("[채용] E2E공사").count()) === 1, ((await pending.textContent()) ?? "").slice(0, 200));
   check("내 발자취: 일정 비율 파이 + 범례", (await page.getByRole("img", { name: /내 일정 비율/ }).count()) === 1 && (await page.getByRole("list", { name: "내 일정 비율 범례" }).locator("li").count()) === 5);
 
   await pending.getByRole("button", { name: "[채용] E2E공사 기록하기" }).click();
@@ -158,13 +166,13 @@ async function yearPlan(page: Page, check: Check) {
   const today = await page.evaluate(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date()));
   const [yy, mm] = today.split("-").map(Number);
   const curKey = today.slice(0, 7);
-  // 이번 달 계획은 두 번째 화면(일정 추가 왼쪽)
-  await slide(page, /이번 달 계획/);
+  // 이번 달 계획은 두 번째 화면(월별 계획) 위쪽, 연간 계획은 그 아래
+  await slide(page, /월별 계획/);
   const cur = page.locator(`#this-month article[aria-labelledby="plan-${curKey}"]`);
   check("이번 달 계획: 이번 달 카드", (await cur.count()) === 1 && ((await cur.textContent())?.includes("이번 달") ?? false));
   const planBox = await page.locator("#this-month").boundingBox();
-  const formBox = await page.locator("#add-event").boundingBox();
-  check("이번 달 계획은 왼쪽, 일정 추가는 오른쪽", !!planBox && !!formBox && planBox.x < formBox.x && Math.abs(planBox.y - formBox.y) < 5);
+  const yearBox = await page.locator("#year-plan").boundingBox();
+  check("월별 계획 화면: 이번 달 계획 위, 연간 월별 계획 아래", !!planBox && !!yearBox && planBox.y + planBox.height <= yearBox.y + 1, `${planBox?.y} / ${yearBox?.y}`);
 
   // 목표 직접 입력 → [추가] 버튼 · Enter로 여러 개
   const goalInput = cur.getByRole("textbox", { name: `${mm}월 목표 입력` });
@@ -201,12 +209,12 @@ async function yearPlan(page: Page, check: Check) {
   plan = (await stored(page)).plans?.[curKey];
   check("할 일 삭제", plan?.items.length === 1 && plan.items[0].text === "할 일 A");
 
-  // [연간 계획 보기 →] → 세 번째 화면에 12개월
-  await page.locator("#this-month").getByRole("button", { name: "연간 계획 보기 →" }).click();
+  // [연간 계획 보기 ↓] → 같은 화면 아래 12개월
+  await page.locator("#this-month").getByRole("button", { name: "연간 계획 보기 ↓" }).click();
   await page.waitForTimeout(500);
   const sec = page.locator("#year-plan");
   const cards = sec.locator("article");
-  check("연간 계획 보기 → 연간 월별 계획 화면 (12개월)", (await activeSlide(page)) === "year" && (await cards.count()) === 12, `${await cards.count()}개`);
+  check("연간 계획 보기 → 같은 화면 아래 연간 월별 계획 (12개월)", (await activeSlide(page)) === "plan" && (await cards.count()) === 12, `${await cards.count()}개`);
 
   // 담아 둔 토익 시험: 해당 달 카드에 목표 칩 + 이달 일정 요약 → 달력(내 일정 화면)으로 이동
   const events = (await stored(page)).events as { title: string; start: string; category: string; source: string }[];
@@ -225,7 +233,7 @@ async function yearPlan(page: Page, check: Check) {
     const title = await page.locator("#calendar .fc-toolbar-title").textContent();
     check("요약 클릭 → 내 일정 화면의 달력 해당 월로 이동", (await activeSlide(page)) === "schedule" && !!title?.includes(`${ey}년 ${m}월`), title ?? "");
     if (ey !== yy) {
-      await slide(page, /연간 월별 계획/);
+      await slide(page, /월별 계획/);
       await sec.getByRole("button", { name: ey > yy ? "이전 연도" : "다음 연도" }).click();
     }
   } else {
@@ -259,7 +267,7 @@ async function yearPlan(page: Page, check: Check) {
   check("JSON 가져오기(합치기)", hasDialog && after.length === before + 1 && after.some((e) => e.id === "e2e-import-1"), `${before}→${after.length}`);
 
   // 연도 이동 (올해 ±1)
-  await slide(page, /연간 월별 계획/);
+  await slide(page, /월별 계획/);
   await sec.getByRole("button", { name: "다음 연도" }).click();
   check("다음 연도 이동", (await sec.textContent())?.includes(`${yy + 1}년`) ?? false);
   check("+1년 이후는 이동 불가", await sec.getByRole("button", { name: "다음 연도" }).isDisabled());
@@ -270,7 +278,11 @@ async function eventForm(page: Page, check: Check) {
   const form = page.locator("#add-event");
   const title = form.getByLabel("제목");
   const before = ((await stored(page)).events as unknown[]).length;
-  await slide(page, /이번 달 계획/);
+  // 일정 추가는 내 일정 화면의 달력 아래
+  await slide(page, /내 일정/);
+  const calBox = await page.locator("#calendar").boundingBox();
+  const formBox = await form.boundingBox();
+  check("내 일정 화면: 달력 위, 일정 추가 아래", !!calBox && !!formBox && calBox.y + calBox.height <= formBox.y + 1, `${calBox?.y} / ${formBox?.y}`);
 
   // 검증: 종료일 < 시작일
   await title.fill("E2E 스터디");
@@ -294,7 +306,7 @@ async function eventForm(page: Page, check: Check) {
   await slide(page, /내 일정/);
   await page.locator('#calendar td[data-date="2026-12-24"]').click({ position: { x: 4, y: 4 } });
   await page.waitForTimeout(500);
-  check("달력 날짜 클릭 → 일정 추가 화면 + 시작일 채움", (await activeSlide(page)) === "plan" && (await form.getByLabel("시작일").inputValue()) === "2026-12-24");
+  check("달력 날짜 클릭 → 아래 일정 추가 + 시작일 채움", (await activeSlide(page)) === "schedule" && (await form.getByLabel("시작일").inputValue()) === "2026-12-24");
 
   // 수정: 달력 이벤트 클릭 → [수정] → 제목 변경 → 저장 (새로 생기지 않음)
   await slide(page, /내 일정/);
@@ -324,6 +336,23 @@ async function calendar(page: Page, check: Check) {
   const cal = page.locator("#calendar");
   await cal.locator(".fc").waitFor({ timeout: 20_000 });
   check("달력 렌더링", (await cal.locator(".fc-daygrid").count()) === 1);
+
+  // 한 상자 안에 [달력 | 다가오는 일정], 가운데 막대로 너비 조절 (키보드 ←로 줄이면 달력이 좁아지고 이 기기에 저장)
+  const fcBox = await cal.locator(".fc").boundingBox();
+  const upBox = await page.locator("#calendar #upcoming").boundingBox();
+  check("내 일정 한 상자: 달력 왼쪽, 다가오는 일정 오른쪽", !!fcBox && !!upBox && fcBox.x + fcBox.width <= upBox.x && Math.abs(fcBox.y - upBox.y) < 200);
+  const sep = cal.getByRole("separator", { name: "달력과 다가오는 일정 너비 조절" });
+  const v0 = Number(await sep.getAttribute("aria-valuenow"));
+  await sep.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(400);
+  const v1 = Number(await sep.getAttribute("aria-valuenow"));
+  const fcBox2 = await cal.locator(".fc").boundingBox();
+  const savedRatio = await page.evaluate(() => localStorage.getItem("career-dashboard:split:schedule"));
+  check("너비 조절 막대: ← 키로 달력 좁히기 + 저장", v1 === v0 - 10 && !!fcBox && !!fcBox2 && fcBox2.width < fcBox.width - 40 && !!savedRatio, `${v0}%→${v1}%, 달력 ${Math.round(fcBox?.width ?? 0)}→${Math.round(fcBox2?.width ?? 0)}px`);
+  await sep.dblclick();
+  await page.waitForTimeout(300);
+  check("막대 두 번 누르면 처음 너비", Number(await sep.getAttribute("aria-valuenow")) === v0);
 
   const events = (await stored(page)).events as { title: string; start: string; end?: string }[];
   const reg = events.find((e) => e.title.includes("정기 접수"));

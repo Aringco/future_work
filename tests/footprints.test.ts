@@ -140,6 +140,25 @@ describe("내 발자취", () => {
     expect(deriveGroups(toeic, "2026-12-12")[0].closed).toBe(false);
   });
 
+  it("마감 당일은 아직, 다음 날부터 지난 일정 (예: 12월 9일 마감 공고 → 12월 10일)", () => {
+    const deadline = [ev("d-apply", "2026-12-04", "job:D1:apply", { end: "2026-12-09", category: "job", source: "job", title: "[채용] 다라공사 · 접수" })];
+    expect(deriveGroups(deadline, "2026-12-09")[0]).toMatchObject({ date: "2026-12-09", closed: false });
+    expect(deriveGroups(deadline, "2026-12-10")[0].closed).toBe(true);
+    // 시작일이 지났어도 마감 전이면 아님
+    expect(deriveGroups(deadline, "2026-12-05")[0].closed).toBe(false);
+    // 시험은 시험일 다음 날부터
+    expect(deriveGroups(toeic, "2026-12-13")[0].closed).toBe(false);
+    expect(deriveGroups(toeic, "2026-12-14")[0].closed).toBe(true);
+    // 접수 일정이 없는 예전 채용(마감일 하루)도 마감일 기준
+    const old = [ev("o-dead", "2026-12-09", "job:O1:deadline", { category: "job", source: "job", title: "[채용] 마바공사 마감" })];
+    expect(deriveGroups(old, "2026-12-09")[0].closed).toBe(false);
+    expect(deriveGroups(old, "2026-12-10")[0].closed).toBe(true);
+    // 직접 입력 기간 일정은 끝나는 날 다음 날부터
+    const range = [ev("r1", "2026-12-01", undefined, { end: "2026-12-09", title: "스터디" })];
+    expect(deriveGroups(range, "2026-12-09")[0].closed).toBe(false);
+    expect(deriveGroups(range, "2026-12-10")[0].closed).toBe(true);
+  });
+
   it("자격증: 실기 일정이 있으면 필기·실기 두 단계", () => {
     const q = [
       ev("w", "2026-03-01", "qnet:jm1:정보처리기사(2026년 1회):writtenExam:0", { category: "exam", title: "[자격] 정보처리기사 · 2026년 1회 · 필기 시험" }),

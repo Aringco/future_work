@@ -142,7 +142,17 @@ function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProp
             검색
           </Button>
         </Stack>
-        <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
+        <Stack
+          direction="row"
+          useFlexGap
+          sx={{
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 1.5,
+            // 모바일: 드롭다운을 한 줄에 하나씩 (가로 꽉 차게)
+            "& > .MuiFormControl-root": { flexBasis: { xs: "100%", sm: "auto" }, maxWidth: { xs: "none", sm: 224 } },
+          }}
+        >
           <MultiSelect label="지역" options={REGIONS} value={filters.regions} onChange={(regions) => update({ regions })} />
           <MultiSelect label="고용형태" options={HIRE_TYPES} value={filters.hireTypes} onChange={(hireTypes) => update({ hireTypes })} />
           <TextField

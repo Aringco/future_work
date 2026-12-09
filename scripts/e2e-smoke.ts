@@ -286,12 +286,12 @@ async function main() {
     check("내 공간에 담기 → 자격 회차 + 시험 달 목표", s.events.some((e) => e.source === "qnet") && qTargets.length >= 1, qTargets.map((t) => `${t.date.slice(0, 7)} ${t.text}`).join(", "));
   }
   check("담은 뒤 담을 항목 비움", (await cartKeys(page)).length === 0);
-  const tabs = (await page.getByRole("tab").allTextContents()).map((t) => t.replace(/^\d+/, "").trim());
-  check("내 공간: 슬라이드 3장 (내 일정 · 이번 달 계획·일정 추가 · 연간 월별 계획)", JSON.stringify(tabs) === JSON.stringify(["내 일정", "이번 달 계획 · 일정 추가", "연간 월별 계획"]), tabs.join(" | "));
+  const tabs = (await page.getByRole("tab").allTextContents()).map((t) => t.trim());
+  check("내 공간: 슬라이드 2장 (내 일정 · 월별 계획)", JSON.stringify(tabs) === JSON.stringify(["내 일정", "월별 계획"]), tabs.join(" | "));
   check("처음 화면은 내 일정", (await page.locator("[role=tabpanel][data-active=true]").getAttribute("data-slide")) === "schedule");
-  const calBox = await page.locator("#calendar").boundingBox();
+  const calBox = await page.locator("#calendar .fc").boundingBox();
   const upBox = await page.locator("#upcoming").boundingBox();
-  check("달력은 왼쪽, 다가오는 일정은 오른쪽", !!calBox && !!upBox && calBox.x < upBox.x && Math.abs(calBox.y - upBox.y) < 5);
+  check("달력은 왼쪽, 다가오는 일정은 오른쪽", !!calBox && !!upBox && calBox.x + calBox.width <= upBox.x);
   const order = await page.locator("main").evaluate((m) => [...m.querySelectorAll("#space-deck, #data")].map((e) => e.id));
   check("데이터 관리는 슬라이드 아래에 따로", JSON.stringify(order) === JSON.stringify(["space-deck", "data"]), order.join(","));
 
@@ -359,6 +359,32 @@ async function main() {
     await page.screenshot({ path: `${SHOT_DIR}/e2e-mobile.png`, fullPage: true });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check("모바일 375px 가로 넘침 없음", overflow <= 1, `넘침 ${overflow}px`);
+
+    // 모바일: 채용 필터 드롭다운은 한 줄에 하나씩 (같은 높이에 두 개가 놓이지 않음)
+    await expand(page, "jobs");
+    const filterTops = await page.locator("#jobs .MuiFormControl-root").evaluateAll((els) => els.filter((e) => !e.closest("form")).map((e) => Math.round(e.getBoundingClientRect().top)));
+    check("모바일: 채용 필터 드롭다운 한 줄에 하나씩", filterTops.length >= 5 && new Set(filterTops).size === filterTops.length, filterTops.join(","));
+
+    // 모바일: 상단 메뉴는 ☰ → 옆에서 나오는 메뉴(사이드바)
+    const sectionNav = page.getByRole("navigation", { name: "섹션 바로가기" });
+    const menuBtn = page.getByRole("button", { name: "메뉴 열기" });
+    await menuBtn.click();
+    const drawer = page.locator("#nav-drawer");
+    await drawer.getByRole("navigation", { name: "메뉴" }).waitFor({ timeout: 5000 }).catch(() => {});
+    const drawerLinks = await drawer.getByRole("navigation", { name: "메뉴" }).getByRole("link").allTextContents();
+    check("모바일: 상단 메뉴 숨김 → ☰ 사이드바에 메뉴", !(await sectionNav.isVisible()) && drawerLinks.length === 5, drawerLinks.join(","));
+    await drawer.getByRole("link", { name: /^내 공간/ }).click();
+    await page.waitForURL(/\/my$/, { timeout: 30_000 });
+    await page.locator("#calendar").waitFor({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+    // 모바일 내 공간: 달력과 다가오는 일정이 서로 다른 카드 (너비 조절 막대 없음)
+    const calCard = page.locator("section#calendar");
+    const upCard = page.locator("section#upcoming");
+    check(
+      "모바일: 내 일정 달력과 다가오는 일정은 따로 카드",
+      (await upCard.count()) === 1 && (await calCard.locator("#upcoming").count()) === 0 && (await page.getByRole("separator", { name: /너비 조절/ }).count()) === 0,
+    );
+    await page.screenshot({ path: `${SHOT_DIR}/e2e-mobile-my.png`, fullPage: true });
     console.log(`스크린샷: ${SHOT_DIR}`);
   }
 
