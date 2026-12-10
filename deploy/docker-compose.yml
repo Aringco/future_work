@@ -16,7 +16,6 @@ services:
       args:
         NEXT_PUBLIC_AUTH_ENABLED: ${NEXT_PUBLIC_AUTH_ENABLED:-}
         CONTACT_EMAIL: ${CONTACT_EMAIL:-}
-        HOSTING_MODE: self
         LEGAL_EFFECTIVE_DATE: ${LEGAL_EFFECTIVE_DATE:-}
     image: career-dashboard:latest
     restart: unless-stopped

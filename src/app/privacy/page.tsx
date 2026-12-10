@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Contact, LegalDoc } from "@/components/legal/LegalDoc";
-import { LEGAL_EFFECTIVE_DATE, SELF_HOSTED, SITE_NAME } from "@/lib/site";
+import { LEGAL_EFFECTIVE_DATE, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: `개인정보처리방침 · ${SITE_NAME}`,
@@ -66,24 +66,20 @@ export default function PrivacyPage() {
           이용자가 저장한 정보는 언제든지 <strong>내 공간 → 데이터 관리 → 계정 데이터 초기화</strong>로 직접 삭제할 수 있습니다. 이 경우 로그인 계정 정보는
           남습니다.
         </li>
-        {SELF_HOSTED ? (
-          <li>접속 기록: 운영자 서버의 로그로 장애 확인에만 쓰며, 정해진 용량을 넘으면 오래된 것부터 자동으로 삭제됩니다.</li>
-        ) : (
-          <li>접속 기록: 아래 수탁자(Supabase, Render)의 로그 보관 정책에 따라 일정 기간 보관된 뒤 자동으로 삭제됩니다.</li>
-        )}
+        <li>접속 기록: 운영자 서버의 로그로 장애 확인에만 쓰며, 정해진 용량을 넘으면 오래된 것부터 자동으로 삭제됩니다.</li>
       </ul>
 
       <h2>4. 개인정보의 제3자 제공</h2>
       <p>서비스는 이용자의 개인정보를 제3자에게 제공하지 않습니다. 다만 법령에 따라 수사기관 등이 적법한 절차로 요구하는 경우는 예외로 합니다.</p>
 
       <h2>5. 개인정보 처리의 위탁 및 국외 이전</h2>
-      {SELF_HOSTED ? <SelfHostedProcessing /> : <CloudProcessing />}
+      <SelfHostedProcessing />
 
       <h2>6. 개인정보의 파기 절차 및 방법</h2>
       <p>
         보유 기간이 끝났거나 처리 목적이 달성된 개인정보는 지체 없이 파기합니다. 전자적 파일 형태의 정보는 데이터베이스에서 삭제하여 복구할 수 없도록 합니다.
         계정을 삭제하면 그 계정에 저장된 일정·계획도 함께 삭제됩니다.
-        {SELF_HOSTED && " 데이터베이스 백업 파일에 남은 정보는 백업 보관 기간(최대 14일)이 지나면 함께 삭제됩니다."}
+        데이터베이스 백업 파일에 남은 정보는 백업 보관 기간(최대 14일)이 지나면 함께 삭제됩니다.
       </p>
       <h2>7. 이용자의 권리와 행사 방법</h2>
       <p>이용자는 언제든지 다음 권리를 행사할 수 있습니다.</p>
@@ -188,63 +184,6 @@ function SelfHostedProcessing() {
         </table>
       </div>
       <p>국외 이전을 원하지 않으면 로그인하지 않고 이용할 수 있습니다. 이 경우 개인 일정·계획은 이용자의 브라우저에만 저장됩니다.</p>
-    </>
-  );
-}
-
-/** Render + Supabase 클라우드 운영: 호스팅·데이터베이스·로그인을 국외 사업자에 위탁 */
-function CloudProcessing() {
-  return (
-    <>
-      <p>서비스는 원활한 운영을 위해 다음과 같이 개인정보 처리를 위탁하며, 수탁자는 국외에 있습니다.</p>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>수탁자 (국가)</th>
-              <th>위탁 업무</th>
-              <th>이전 항목</th>
-              <th>이전 일시·방법</th>
-              <th>보유 기간</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
-                Supabase, Inc. (미국)
-                <br />
-                서버: 아시아·태평양 지역
-              </td>
-              <td>로그인 인증 처리, 계정 정보와 이용자가 저장한 정보의 보관(데이터베이스)</td>
-              <td>1번의 계정 정보, 이용자가 저장한 정보, 접속 기록</td>
-              <td>로그인·저장할 때마다 암호화된 네트워크(HTTPS)로 전송</td>
-              <td>회원 탈퇴 또는 위탁 계약 종료 시까지</td>
-            </tr>
-            <tr>
-              <td>Google LLC (미국)</td>
-              <td>Google 계정 로그인(본인 확인)</td>
-              <td>Google 로그인 과정에서 Google이 처리하는 정보</td>
-              <td>로그인할 때 HTTPS로 전송</td>
-              <td>Google 개인정보처리방침에 따름</td>
-            </tr>
-            <tr>
-              <td>
-                Render Services, Inc. (미국)
-                <br />
-                서버: 싱가포르
-              </td>
-              <td>웹 서비스 호스팅</td>
-              <td>접속 기록(IP 주소, 브라우저 정보)</td>
-              <td>페이지에 접속할 때 HTTPS로 전송</td>
-              <td>수탁자 정책에 따름(로그 보관 기간)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        국외 이전을 원하지 않으면 로그인하지 않고 이용할 수 있습니다. 이 경우 개인 일정·계획은 이용자의 브라우저에만 저장되며, 다른 기기와의 동기화는 이용할 수
-        없습니다.
-      </p>
     </>
   );
 }

@@ -57,3 +57,6 @@ next-env.d.ts
 
 # 계정 데이터 (개발용 SQLite: src/lib/server/user-data-db.ts)
 /.data/
+
+# graphify 지식 그래프 출력 (로컬 전용)
+/graphify-out/

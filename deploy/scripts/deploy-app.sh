@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# 앱 배포·업데이트: 최신 코드 받기 → 이미지 빌드 → 교체 → 상태 확인. (Render의 자동 배포를 대신한다)
+# 앱 배포·업데이트: 최신 코드 받기 → 이미지 빌드 → 교체 → 상태 확인.
 #
 #   bash deploy/scripts/deploy-app.sh            # git pull 후 배포
 #   bash deploy/scripts/deploy-app.sh --no-pull  # 지금 코드 그대로 배포

@@ -117,28 +117,6 @@ bash deploy/scripts/server-check.sh     # 서버 점검
 bash deploy/scripts/deploy-app.sh       # 앱 빌드·실행 (업데이트도 같은 명령)
 ```
 
-## 배포 (Render 파일럿)
-
-저장소에 `render.yaml`(Blueprint)이 있어 Render가 설정을 자동으로 읽습니다.
-
-1. [Render](https://render.com)에 가입하고 GitHub 계정을 연결합니다. `Aringco/future_work` 저장소 접근을 허용합니다.
-2. 대시보드에서 **New → Blueprint**를 누르고 이 저장소를 고릅니다.
-3. `DATA_GO_KR_SERVICE_KEY` 입력란에 **Decoding 키**를 넣고 **Apply**를 누릅니다.
-4. 빌드가 끝나면 `https://career-dashboard.onrender.com` 같은 주소가 생깁니다 (이름이 겹치면 뒤에 문자가 붙습니다).
-5. 배포 점검:
-
-   ```bash
-   npm run check:deploy -- https://<서비스 주소>
-   ```
-
-   키 설정, 잡알리오, Q-net, 토익 4개 항목이 모두 ✅이면 정상입니다.
-
-참고:
-
-- 무료 플랜은 15분 동안 접속이 없으면 잠들고, 다음 첫 접속은 30~60초 걸립니다. 서버 캐시도 그때 초기화됩니다.
-- Render에는 한국 리전이 없어 싱가포르 리전을 씁니다. 공공 API나 토익 사이트가 해외 IP를 막으면 `check:deploy`에서 ❌로 나타납니다.
-- `main` 브랜치에 push하면 자동으로 다시 배포됩니다.
-
 ## 문서
 
 - [`ROADMAP.md`](ROADMAP.md): 개발 로드맵과 Phase별 완료 기준

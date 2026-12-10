@@ -2,7 +2,7 @@
  * 배포 후 점검: 배포된 사이트의 각 API가 실제 데이터를 받아오는지 확인한다.
  * (해외 리전 서버에서 공공 API·토익 사이트 접근이 막히는지 확인하는 용도)
  *
- * 실행: npm run check:deploy -- https://career-dashboard.onrender.com
+ * 실행: npm run check:deploy -- https://career.tupd.site
  */
 const base = (process.argv[2] ?? "").replace(/\/$/, "");
 if (!/^https?:\/\//.test(base)) {

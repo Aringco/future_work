@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Contact, LegalDoc } from "@/components/legal/LegalDoc";
-import { LEGAL_EFFECTIVE_DATE, SELF_HOSTED, SITE_NAME } from "@/lib/site";
+import { LEGAL_EFFECTIVE_DATE, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: `이용약관 · ${SITE_NAME}`,
@@ -54,9 +54,7 @@ export default function TermsPage() {
         <li>서비스는 무료로 제공되며, 운영자는 운영상·기술상 필요에 따라 서비스의 전부 또는 일부를 바꾸거나 중단할 수 있습니다.</li>
         <li>서비스를 종료할 때는 이용자가 데이터를 내보낼 수 있도록 30일 전에 서비스 화면으로 알립니다. 다만 부득이한 사유가 있으면 사후에 알릴 수 있습니다.</li>
         <li>
-          {SELF_HOSTED
-            ? "점검, 운영자 서버의 장애, 외부 서비스(공공데이터포털, Google 등)의 장애로 일시적으로 이용할 수 없을 수 있습니다."
-            : "점검, 외부 서비스(공공데이터포털, Google, Supabase, Render 등)의 장애로 일시적으로 이용할 수 없을 수 있습니다."}
+          점검, 운영자 서버의 장애, 외부 서비스(공공데이터포털, Google 등)의 장애로 일시적으로 이용할 수 없을 수 있습니다.
         </li>
       </ol>
 
