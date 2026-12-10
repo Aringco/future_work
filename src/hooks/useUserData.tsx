@@ -1,17 +1,16 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useAuth } from "@/hooks/useAuth";
+import { isAuthConfigured, useAuth } from "@/hooks/useAuth";
 import { applyCart, type ApplyResult, type CartItem } from "@/lib/cart";
 import { mergeUserData } from "@/lib/storage/backup";
 import { createLocalStore } from "@/lib/storage/local-store";
 import * as ops from "@/lib/storage/operations";
 import { emptyUserData } from "@/lib/storage/schema";
 import type { UserDataStore } from "@/lib/storage/store";
-import { getSupabase } from "@/lib/supabase/client";
 import { CloudSync, readSyncMeta, RemoteDataError, writeSyncMeta, type RemoteRepo } from "@/lib/sync/cloud-sync";
 import { stableStringify } from "@/lib/sync/reconcile";
-import { createSupabaseRepo } from "@/lib/sync/supabase-repo";
+import { createHttpRepo } from "@/lib/sync/http-repo";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
 import type { JobPosting, LocalJobFilters, SavedJobFilters } from "@/types/job";
 import type { JobScheduleItem } from "@/lib/job-schedule";
@@ -267,8 +266,7 @@ export function UserDataProvider({ children, store: injected, repo: injectedRepo
   // 로그인한 계정이 바뀌면 동기화를 새로 시작한다
   useEffect(() => {
     if (!loaded) return;
-    const sb = injectedRepo ? null : getSupabase();
-    const repo = injectedRepo ?? (sb ? createSupabaseRepo(sb) : null);
+    const repo = injectedRepo ?? (isAuthConfigured ? createHttpRepo() : null);
     if (!userId || !repo) {
       syncRef.current = null;
       markReady(false);

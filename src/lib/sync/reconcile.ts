@@ -7,7 +7,7 @@ import type { UserData } from "@/types/user-data";
  * localStorage에 따로 저장한다 (페이지를 닫는 순간에는 서버 저장을 끝낼 수 없으므로 dirty가 다음 방문까지 남아야 한다).
  */
 export interface SyncMeta {
-  /** 로컬 사본의 주인 (Supabase 사용자 id) */
+  /** 로컬 사본의 주인 ("google:<Google 계정 고유 ID>") */
   userId: string;
   /** 로컬 사본의 기준이 된 서버 rev. 서버에 아직 행이 없으면 null */
   rev: number | null;

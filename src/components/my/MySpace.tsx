@@ -124,7 +124,7 @@ function AccountBar() {
   if (!auth.configured) {
     return (
       <Notice tone="sky">
-        로그인 기능이 아직 설정되지 않아 내 공간이 이 브라우저에만 저장됩니다. 다른 기기로 옮기려면 아래 데이터 관리의 JSON 백업을 쓰세요. (관리자: <code>docs/supabase-setup.md</code>)
+        로그인 기능이 아직 설정되지 않아 내 공간이 이 브라우저에만 저장됩니다. 다른 기기로 옮기려면 아래 데이터 관리의 JSON 백업을 쓰세요. (관리자: <code>docs/self-hosting.md</code>)
       </Notice>
     );
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# 매일 새벽 4시 DB 백업(systemd 타이머) 설치. sudo 권한이 필요하다.
+# 매일 새벽 4시 계정 데이터 백업(systemd 타이머) 설치. sudo 권한이 필요하다.
 #   bash deploy/scripts/install-backup-timer.sh
 #   확인: systemctl list-timers career-backup.timer · 로그: journalctl -u career-backup
 set -euo pipefail
@@ -8,13 +8,12 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RUN_USER="${SUDO_USER:-$USER}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/career-dashboard}"
-SUPABASE_DIR="${SUPABASE_DIR:-/opt/supabase}"
 
 sudo install -d -m 700 -o "$RUN_USER" "$BACKUP_DIR"
 
 sudo tee /etc/systemd/system/career-backup.service >/dev/null <<EOF
 [Unit]
-Description=커리어 대시보드 DB 백업
+Description=커리어 대시보드 계정 데이터 백업
 Requires=docker.service
 After=docker.service
 
@@ -22,14 +21,13 @@ After=docker.service
 Type=oneshot
 User=$RUN_USER
 Environment=BACKUP_DIR=$BACKUP_DIR
-Environment=SUPABASE_DIR=$SUPABASE_DIR
 Environment=KEEP_DAYS=14
 ExecStart=/usr/bin/env bash $REPO_ROOT/deploy/scripts/backup-db.sh
 EOF
 
 sudo tee /etc/systemd/system/career-backup.timer >/dev/null <<'EOF'
 [Unit]
-Description=커리어 대시보드 DB 백업 (매일)
+Description=커리어 대시보드 계정 데이터 백업 (매일)
 
 [Timer]
 OnCalendar=*-*-* 04:00:00

@@ -12,9 +12,7 @@ BAD=0
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 APP_DOMAIN="$(grep -E '^APP_DOMAIN=' "$REPO_ROOT/deploy/.env" 2>/dev/null | cut -d= -f2- || true)"
-API_DOMAIN="$(grep -E '^API_DOMAIN=' "$REPO_ROOT/deploy/.env" 2>/dev/null | cut -d= -f2- || true)"
 APP_DOMAIN="${APP_DOMAIN:-career.tupd.site}"
-API_DOMAIN="${API_DOMAIN:-api.$APP_DOMAIN}"
 
 echo "== CPU =="
 flags="$(grep -m1 '^flags' /proc/cpuinfo 2>/dev/null || true)"
@@ -63,6 +61,7 @@ echo "== 네트워크 =="
 for p in 80 443; do
   if ss -ltnH "sport = :$p" 2>/dev/null | grep -q .; then
     who="$(ss -ltnpH "sport = :$p" 2>/dev/null | head -1)"
+    if grep -qx 'PROXY=nginx' "$REPO_ROOT/deploy/.env" 2>/dev/null; then ok "포트 $p: 앞단 nginx 컨테이너 사용 중 (PROXY=nginx, 정상)"; continue; fi
     case "$who" in *docker-proxy* | *caddy*) ok "포트 $p: Caddy(도커) 사용 중" ;; *) warn "포트 $p를 다른 프로그램이 쓰고 있습니다: $who" ;; esac
   else
     ok "포트 $p 비어 있음"
@@ -75,7 +74,7 @@ else
 fi
 public_ip="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
 [ -n "$public_ip" ] && echo "  이 서버의 공인 IP: $public_ip"
-for d in "$APP_DOMAIN" "$API_DOMAIN"; do
+for d in "$APP_DOMAIN"; do
   ip="$(getent ahostsv4 "$d" 2>/dev/null | awk 'NR==1{print $1}')"
   if [ -z "$ip" ]; then
     bad "DNS: $d 가 아직 어떤 주소도 가리키지 않습니다 (A 레코드 추가)"

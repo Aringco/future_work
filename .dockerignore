@@ -30,3 +30,6 @@ public/fonts/NanumSquareNeo/*.ttf
 public/fonts/NanumSquareNeo/웹폰트/eot
 public/fonts/NanumSquareNeo/웹폰트/woff
 public/fonts/NanumSquareNeo/웹폰트/woff2/NanumSquareNeo-Variable.woff2
+
+# 개발용 계정 데이터(SQLite)
+.data

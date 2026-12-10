@@ -18,7 +18,7 @@
 - 카드의 **담기**(또는 카드 아무 곳)를 누르면 장바구니처럼 화면 아래 **담을 항목** 막대에 모입니다(다시 누르면 빠짐, 새로고침해도 유지, 최대 50개). 막대의 **내 공간에 담기 →**를 누르면 모은 항목이 한 번에 내 공간의 달력에 들어가고, 그 달의 연간 계획에 목표(🚩)로 표시됩니다. 이미 담긴 카드는 "내 공간에 담김"으로 보이고, 빼려면 내 공간의 달력에서 일정을 지웁니다.
 - 내 공간에서 일정을 지울 때 같은 시험 회차·채용공고의 일정이 더 있으면 **관련 일정 일괄 삭제**(기본 체크)로 한 번에 지웁니다. 월 목표(🚩)는 그 날짜의 일정에 연결되어 있어, 달력에서 지우면 이번 달·연간 계획에서도 함께 사라집니다. 목표는 **🚩 목표 입력 → 추가**로 여러 개 직접 넣을 수 있습니다.
 - 내 발자취에서 불합격·미응시를 기록하면 그 단계 뒤의 일정(예: 서류 탈락 → 필기·면접)을 달력에서 함께 지울 수 있습니다(기본 체크).
-- 로그인 기능(Supabase)이 설정되어 있으면 내 공간은 로그인해야 쓸 수 있습니다. 로그인하지 않았을 때는 막대 오른쪽 아래에 **저장** 버튼이 나오고, 누르면 로그인 창 → Google 로그인 → 내 공간으로 돌아와 모은 항목이 자동으로 담깁니다(30분 안에 로그인했을 때). 설정되지 않았으면 **내 공간에 담기 →**가 이 브라우저에 바로 저장합니다.
+- 로그인 기능(Google 로그인)이 설정되어 있으면 내 공간은 로그인해야 쓸 수 있습니다. 로그인하지 않았을 때는 막대 오른쪽 아래에 **저장** 버튼이 나오고, 누르면 로그인 창 → Google 로그인 → 내 공간으로 돌아와 모은 항목이 자동으로 담깁니다(30분 안에 로그인했을 때). 설정되지 않았으면 **내 공간에 담기 →**가 이 브라우저에 바로 저장합니다.
 - 채용공고는 접수 기간(API 값)과 함께, 전형절차 문구에 적힌 서류·필기·면접·합격 발표·임용 날짜를 찾아 모두 담습니다(`src/lib/job-schedule.ts`). 문구에 날짜가 없는 공고(약 80%)는 접수 기간만 담기므로 상세보기의 "채용 일정"과 공고문을 함께 확인하세요.
 - 공고 상세의 첨부문서를 누르면 창이 넓어지며 오른쪽(모바일은 아래)에 미리보기가 열립니다. HWP·HWPX는 브라우저 안에서 한 쪽씩 그리고(쪽 이동 버튼·←/→ 키, [`@rhwp/core`](https://github.com/edwardkim/rhwp), MIT — 처음 한 번 약 11MB 내려받음), PDF는 브라우저 내장 뷰어, ZIP 등은 내려받기만 됩니다. 파일은 우리 서버(`/api/jobs/{공고}/files/{번호}`)가 잡알리오에서 대신 받아 전달합니다(API가 주는 opendata 주소는 다른 사이트 첫 화면으로 넘어가기 때문).
 - ③ 자격사항은 Q-net 종목과 함께 아래 시험도 같은 검색창에서 추가합니다 (`src/config/certs.ts`, 24시간 캐시).
@@ -39,7 +39,7 @@
 - 화면은 Windows(운영체제) 라이트/다크 설정을 따르며, 상단 오른쪽 스위치로 바꿀 수 있습니다. 운영체제와 같은 쪽으로 되돌리면 다시 자동으로 따라갑니다.
 - 폰트: 한글은 나눔스퀘어 네오(`public/fonts/NanumSquareNeo/웹폰트/woff2`), 영문·숫자는 Noto Sans KR(라틴 글리프만, `@fontsource-variable/noto-sans-kr`). 원본 TTF/OTF 등은 용량이 커서 git에 올리지 않습니다.
 
-기술: Next.js 15 (App Router) · TypeScript · Material UI v9 · FullCalendar 6 · zod · cheerio · Supabase(Google 로그인·동기화, 선택) · vitest
+기술: Next.js 15 (App Router) · TypeScript · Material UI v9 · FullCalendar 6 · zod · cheerio · Auth.js(next-auth, Google 로그인) · SQLite(node:sqlite, 계정 동기화) · vitest
 
 ## 설치와 실행
 
@@ -55,9 +55,13 @@ npm run dev                  # http://localhost:3000
 ```dotenv
 DATA_GO_KR_SERVICE_KEY=여기에_일반_인증키_Decoding
 
-# (선택) Google 로그인·계정 동기화 — docs/supabase-setup.md
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+# (선택) Google 로그인·계정 동기화. 리디렉션 URI: http://localhost:3000/api/auth/callback/google
+# 계정 데이터는 .data/career.db (SQLite)에 저장된다
+NEXT_PUBLIC_AUTH_ENABLED=1
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=아무_긴_무작위_문자열
+AUTH_GOOGLE_ID=
+AUTH_GOOGLE_SECRET=
 ```
 
 - 공공데이터포털 마이페이지의 **일반 인증키 (Decoding)** 값을 넣습니다. Encoding 키를 넣으면 두 번 인코딩되어 `SERVICE_KEY_IS_NOT_REGISTERED_ERROR`가 납니다.
@@ -100,17 +104,16 @@ npm run toeic:fallback   # 현재 공식 페이지를 읽어 앞으로 6개월�
 ## 내 데이터 (일정·계획)
 
 - 담은 일정, 직접 추가한 일정, 월별 계획, 관심 종목은 기본적으로 **이 브라우저의 localStorage**에 저장됩니다.
-- **Google로 로그인**(상단 오른쪽 사람 아이콘)하면 같은 데이터가 계정(Supabase)에도 저장되어 다른 PC·휴대폰에서도 보입니다. 처음 로그인하면 이 브라우저의 데이터가 계정으로 옮겨지고, 로그아웃하면 이 브라우저의 사본은 지워집니다(데이터는 계정에 남음). 설정 방법과 동기화 규칙은 [docs/supabase-setup.md](docs/supabase-setup.md)를 보세요. Supabase 환경변수가 없으면 로그인 메뉴 없이 지금처럼 동작합니다.
+- **Google로 로그인**(상단 오른쪽 사람 아이콘)하면 같은 데이터가 계정(앱 서버의 SQLite DB)에도 저장되어 다른 PC·휴대폰에서도 보입니다. 처음 로그인하면 이 브라우저의 데이터가 계정으로 옮겨지고, 로그아웃하면 이 브라우저의 사본은 지워집니다(데이터는 계정에 남음). 여러 기기에서 동시에 고치면 버전(rev)으로 충돌을 알아채고 합칩니다. 로그인 환경변수가 없으면 로그인 메뉴 없이 지금처럼 동작합니다.
 - **내 공간**(`/my`) 위쪽에서 계정·동기화 상태를 보고, 맨 아래 **데이터 관리**에서 **JSON 내보내기**로 백업, **JSON 가져오기**로 복원(합치기 또는 덮어쓰기), 데이터 초기화를 합니다.
 - 저장 데이터가 손상되면 `career-dashboard:corrupt:<시각>` 키로 원본을 보관한 뒤 빈 상태로 시작합니다.
 
 ## 배포 — 자체 서버 (career.tupd.site)
 
-개인 서버 한 대에 앱(Docker)과 Supabase(로그인·DB, 공식 Docker 구성)를 함께 띄웁니다. 순서·백업·데이터 이전·되돌리기는 [`docs/self-hosting.md`](docs/self-hosting.md)를 따르세요.
+개인 서버 한 대에 앱 컨테이너 하나(Google 로그인 + 계정 데이터 SQLite 포함)를 띄웁니다. 순서·백업·데이터 이전은 [`docs/self-hosting.md`](docs/self-hosting.md)를 따르세요.
 
 ```bash
 bash deploy/scripts/server-check.sh     # 서버 점검
-bash deploy/supabase/install.sh         # Supabase 설치·설정
 bash deploy/scripts/deploy-app.sh       # 앱 빌드·실행 (업데이트도 같은 명령)
 ```
 
@@ -140,8 +143,7 @@ bash deploy/scripts/deploy-app.sh       # 앱 빌드·실행 (업데이트도 �
 
 - [`ROADMAP.md`](ROADMAP.md): 개발 로드맵과 Phase별 완료 기준
 - [`docs/api-notes.md`](docs/api-notes.md): 실제 호출로 확인한 API 스펙 (필드, 코드표, 오류 형식)
-- [`docs/self-hosting.md`](docs/self-hosting.md): 자체 서버로 옮기기 (Docker, 자체 호스팅 Supabase, 백업·복원)
-- [`docs/supabase-setup.md`](docs/supabase-setup.md): Supabase 클라우드 + Render 구성의 Google 로그인 설정
+- [`docs/self-hosting.md`](docs/self-hosting.md): 자체 서버 배포 (Docker, Google 로그인, 백업·복원, 클라우드 데이터 옮기기)
 
 ## 데이터 출처
 

@@ -1,0 +1,19 @@
+# PROXY=nginx 모드(deploy/.env): 80·443을 이미 다른 nginx 컨테이너(이 서버: card-battle)가 쓰는 서버.
+# Caddy는 띄우지 않고, 앱을 그 nginx의 Docker 네트워크(tupd)에 career-app 이름으로 붙인다.
+# deploy/scripts/deploy-app.sh가 PROXY=nginx일 때 이 파일을 덧붙인다. 사이트 설정: deploy/nginx/career.conf
+
+services:
+  caddy:
+    # 80·443을 잡으려다 실패하지 않게 기본으로는 띄우지 않는다
+    profiles: ["caddy"]
+
+  app:
+    networks:
+      web: {}
+      tupd:
+        aliases: [career-app]
+
+networks:
+  tupd:
+    external: true
+    name: tupd
