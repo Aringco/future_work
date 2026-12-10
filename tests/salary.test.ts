@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatManwon, LOCAL_PAY_CAP } from "@/lib/salary";
-import { parseAlioStartingPay, parseKlidPay, rankLocalPay } from "@/lib/sources/salary-parse";
+import { formatManwon, INSTITUTION_PAY_KEYS, institutionGroup, LOCAL_PAY_CAP, rankInstitutionPay, type InstitutionPayKey } from "@/lib/salary";
+import {
+  type AlioItemRow,
+  mergeInstitutionPay,
+  parseAlioItemPage,
+  parseAlioStartingPay,
+  parseAlioYear,
+  parseKlidPay,
+  rankLocalPay,
+} from "@/lib/sources/salary-parse";
 
 const payXml = (rows: [string, number, number, number, number, number, number][], code = "0") =>
   `<?xml version="1.0" encoding="UTF-8"?><response><openXmlNewAverPay-header><resultCode>${code}</resultCode><resultMsg>SUCCESS_INFO</resultMsg></openXmlNewAverPay-header><openXmlNewAverPay-body><items>${rows
@@ -85,5 +93,101 @@ describe("ALIO 신입사원 평균초임", () => {
   it("표가 없거나 단위가 다르면 예외", () => {
     expect(() => parseAlioStartingPay("<html><body>점검 중</body></html>")).toThrow(/찾지 못했습니다/);
     expect(() => parseAlioStartingPay(ALIO_HTML.replace(/천원/g, "백만원"))).toThrow(/단위/);
+  });
+});
+
+/** ALIO 단일항목 통계 JSON 한 쪽. values는 yy0(당해)부터 */
+const alioPage = (rows: [string, string, string, string[]][], totalCount = rows.length, unit = "천원") => ({
+  status: "success",
+  elementNm: null,
+  data: {
+    result: rows.map(([apbaId, apbaNa, apbaTypeNm, values], i) => ({
+      apbaId,
+      apbaNa,
+      apbaType: "A2005",
+      apbaTypeNm,
+      itmsUnit: "1000",
+      itmsUnitNm: unit,
+      subFlag: "N",
+      jidtDptmNa: "가부",
+      ...Object.fromEntries(values.map((v, j) => [`yy${j}`, v])),
+      rnum: String(i + 1),
+    })),
+    cnt: rows.length,
+    page: { totalCount, currPage: 1, totalPage: 1 },
+  },
+});
+
+describe("ALIO 기관별 신입사원 초임", () => {
+  it("한 쪽을 읽는다: 숫자가 아니면 null, 빈 결과는 빈 목록", () => {
+    const { totalCount, rows } = parseAlioItemPage(alioPage([["C0001", "가공사", "공기업(시장형)", ["50,000", "48000", "-"]]], 355));
+    expect(totalCount).toBe(355);
+    expect(rows).toEqual([{ id: "C0001", name: "가공사", type: "공기업(시장형)", ministry: "가부", values: [50000, 48000, null] }]);
+    expect(parseAlioItemPage({ status: "success", data: { result: null, page: { totalCount: 0 } } }).rows).toEqual([]);
+  });
+
+  it("형식이나 단위가 다르면 예외", () => {
+    expect(() => parseAlioItemPage({ status: "fail" })).toThrow(/형식/);
+    expect(() => parseAlioItemPage(alioPage([["C0001", "가공사", "공기업(시장형)", ["50000"]]], 1, "백만원"))).toThrow(/단위/);
+  });
+
+  it("기준 연도", () => {
+    expect(parseAlioYear(`<script>var GB_alioYear = "2026";</script>`)).toBe(2026);
+    expect(() => parseAlioYear("<html></html>")).toThrow(/기준 연도/);
+  });
+
+  const item = (vals: Record<string, string[]>): AlioItemRow[] =>
+    Object.entries(vals).map(([id, values]) => ({
+      id,
+      name: { C1: "가공사", C2: "나재단", C3: "다진흥원" }[id] ?? id,
+      type: { C1: "공기업(시장형)", C2: "기타공공기관", C3: "준정부기관(위탁집행형)" }[id] ?? "",
+      ministry: "가부",
+      values: values.map((v) => (v === "-" ? null : Number(v))),
+    }));
+  // 합계 C1: 2026 50000 / 2025 48000, C2: 2026 0(미공시) / 2025 49000, C3: 2026 40000 / 2025 -
+  const items = Object.fromEntries(
+    INSTITUTION_PAY_KEYS.map((k) => [
+      k,
+      k === "total"
+        ? item({ C1: ["50000", "48000"], C2: ["0", "49000"], C3: ["40000", "-"], C1x: [] }).filter((r) => r.id !== "C1x")
+        : k === "basic"
+          ? item({ C1: ["30000", "29000"], C2: ["0", "30000"], C3: ["25000", "-"] })
+          : [],
+    ]),
+  ) as Record<InstitutionPayKey, AlioItemRow[]>;
+  const data = mergeInstitutionPay(2026, items);
+
+  it("항목을 기관별로 합친다: 연도는 오래된 해부터, 합계 0·없음은 null, 없는 항목은 0", () => {
+    expect(data.years).toEqual([2025, 2026]);
+    const c1 = data.rows.find((r) => r.id === "C1");
+    expect(c1?.pay).toEqual([
+      { total: 48000, basic: 29000, fixed: 0, performance: 0, benefit: 0, bonus: 0, other: 0 },
+      { total: 50000, basic: 30000, fixed: 0, performance: 0, benefit: 0, bonus: 0, other: 0 },
+    ]);
+    expect(data.rows.find((r) => r.id === "C2")?.pay[1]).toBeNull();
+    expect(data.rows.find((r) => r.id === "C3")?.pay[0]).toBeNull();
+  });
+
+  it("해마다 따로 순위를 매기고 공시 없는 기관은 따로 모은다", () => {
+    const y26 = rankInstitutionPay(data, 2026);
+    expect(y26.ranked.map((r) => [r.rank, r.name])).toEqual([
+      [1, "가공사"],
+      [2, "다진흥원"],
+    ]);
+    expect(y26.missing).toEqual(["나재단"]);
+    const y25 = rankInstitutionPay(data, 2025);
+    expect(y25.ranked.map((r) => r.name)).toEqual(["나재단", "가공사"]);
+    expect(y25.missing).toEqual(["다진흥원"]);
+  });
+
+  it("유형 큰 갈래", () => {
+    expect(institutionGroup("공기업(시장형)")).toBe("공기업");
+    expect(institutionGroup("준정부기관(기금관리형)")).toBe("준정부기관");
+    expect(institutionGroup("기타공공기관")).toBe("기타공공기관");
+  });
+
+  it("합계 자료가 비면 예외", () => {
+    const empty = Object.fromEntries(INSTITUTION_PAY_KEYS.map((k) => [k, []])) as unknown as Record<InstitutionPayKey, AlioItemRow[]>;
+    expect(() => mergeInstitutionPay(2026, empty)).toThrow(/비어/);
   });
 });

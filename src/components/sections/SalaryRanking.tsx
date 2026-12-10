@@ -6,6 +6,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import Box from "@mui/material/Box";
 import InputAdornment from "@mui/material/InputAdornment";
 import Link from "@mui/material/Link";
+import MenuItem from "@mui/material/MenuItem";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
@@ -16,11 +17,23 @@ import { EmptyState, ErrorBox, SkeletonRows } from "@/components/ui/Feedback";
 import { LastUpdated } from "@/components/ui/LastUpdated";
 import { Modal } from "@/components/ui/Modal";
 import { useApi } from "@/hooks/useApi";
-import { formatManwon, LOCAL_PAY_CAP, type LocalPayData, type LocalPayRow, type NationalPayData, type NationalPayRow } from "@/lib/salary";
+import {
+  formatManwon,
+  institutionGroup,
+  LOCAL_PAY_CAP,
+  rankInstitutionPay,
+  type InstitutionPayData,
+  type LocalPayData,
+  type LocalPayRow,
+  type NationalPayData,
+  type NationalPayRow,
+} from "@/lib/salary";
 
-type SalaryTab = "national" | "local";
+/** national: 국가 공공기관 기관별, national-type: 기관 유형별 표, local: 지방공기업 */
+type SalaryTab = "national" | "national-type" | "local";
 
 const ALIO_STATS = "https://www.alio.go.kr/statistics/employeeAvg.do";
+const ALIO_SINGLE_STATS = "https://www.alio.go.kr/statisticsSearch/singleStatisticsSearch.do";
 const CLEANEYE_HOME = "https://www.cleaneye.go.kr/";
 
 /** 섹션 위쪽의 [신입 초봉 순위] 버튼 + 창 */
@@ -40,12 +53,21 @@ function SalaryModal({ initialTab, onClose }: { initialTab: SalaryTab; onClose: 
   const [tab, setTab] = useState<SalaryTab>(initialTab);
   return (
     <Modal open title="공공기관 신입사원 초봉 순위" onClose={onClose} maxWidth="md" footer={<Button variant="primary" onClick={onClose}>닫기</Button>}>
-      <Tabs value={tab} onChange={(_, v: SalaryTab) => setTab(v)} aria-label="초봉 순위 구분" sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
+      <Tabs
+        value={tab}
+        onChange={(_, v: SalaryTab) => setTab(v)}
+        aria-label="초봉 순위 구분"
+        variant="scrollable"
+        scrollButtons="auto"
+        allowScrollButtonsMobile
+        sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
+      >
         <Tab value="national" label="국가 공공기관" id="salary-tab-national" aria-controls="salary-panel-national" />
+        <Tab value="national-type" label="국가 공공기관 유형별 순위" id="salary-tab-national-type" aria-controls="salary-panel-national-type" />
         <Tab value="local" label="지방공기업" id="salary-tab-local" aria-controls="salary-panel-local" />
       </Tabs>
       <Box role="tabpanel" id={`salary-panel-${tab}`} aria-labelledby={`salary-tab-${tab}`}>
-        {tab === "national" ? <NationalPanel /> : <LocalPanel />}
+        {tab === "national" ? <InstitutionPanel /> : tab === "national-type" ? <NationalPanel /> : <LocalPanel />}
       </Box>
     </Modal>
   );
@@ -133,7 +155,158 @@ function NationalPanel() {
       )}
       <Source>
         출처: <ExternalLink href={ALIO_STATS}>ALIO 공공기관 경영정보 공개시스템 「신입사원 평균초임」</ExternalLink>. 일반정규직 신입사원 평균초임(무기계약직 제외), 공시
-        기준. 유형은 최근 연도 높은 순이며, 세부 유형(└)은 바로 위 유형에 속합니다. 기관별 초임은 공공데이터포털 API로 제공되지 않아 ALIO 통계 화면에서 확인할 수 있습니다.
+        기준. 유형은 최근 연도 높은 순이며, 세부 유형(└)은 바로 위 유형에 속합니다. 기관별 순위는 「국가 공공기관」 탭에서 볼 수 있습니다.
+      </Source>
+    </>
+  );
+}
+
+function SearchField({ id, value, onChange, placeholder, label }: { id: string; value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
+  return (
+    <TextField
+      id={id}
+      type="search"
+      size="small"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      sx={{ flex: "1 1 200px", maxWidth: 320 }}
+      slotProps={{
+        htmlInput: { maxLength: 30, "aria-label": label },
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon fontSize="small" />
+            </InputAdornment>
+          ),
+        },
+      }}
+    />
+  );
+}
+
+const INSTITUTION_GROUPS = ["공기업", "준정부기관", "기타공공기관"] as const;
+const compact = (s: string) => s.replace(/\s+/g, "");
+
+/** 국가 공공기관 기관별 신입사원 초임 순위 (ALIO 단일항목 통계) */
+function InstitutionPanel() {
+  const { data, meta, error, loading, reload } = useApi<InstitutionPayData>("/api/salaries/institutions");
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState("");
+  const [pickedYear, setPickedYear] = useState<number | null>(null);
+  const latest = data?.years[data.years.length - 1] ?? null;
+  const year = pickedYear !== null && data?.years.includes(pickedYear) ? pickedYear : latest;
+  // 순위는 검색·유형과 상관없이 그해 전체 기준으로 매긴다
+  const { ranked, missing } = useMemo(() => (data && year !== null ? rankInstitutionPay(data, year) : { ranked: [], missing: [] }), [data, year]);
+  const q = compact(query);
+  const shown = ranked.filter((r) => (!group || institutionGroup(r.type) === group) && (!q || compact(r.name).includes(q) || compact(r.ministry).includes(q)));
+  return (
+    <>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
+        <SearchField id="salary-inst-search" value={query} onChange={setQuery} placeholder="기관명·주무부처 검색 (예: 공사)" label="국가 공공기관 기관명 검색" />
+        <TextField
+          select
+          size="small"
+          id="salary-inst-group"
+          label="유형"
+          value={group}
+          onChange={(e) => setGroup(e.target.value)}
+          sx={{ minWidth: 130 }}
+        >
+          <MenuItem value="">전체</MenuItem>
+          {INSTITUTION_GROUPS.map((g) => (
+            <MenuItem key={g} value={g}>
+              {g}
+            </MenuItem>
+          ))}
+        </TextField>
+        {data && year !== null && (
+          <TextField
+            select
+            size="small"
+            id="salary-inst-year"
+            label="연도"
+            value={year}
+            onChange={(e) => setPickedYear(Number(e.target.value))}
+            sx={{ minWidth: 104 }}
+          >
+            {[...data.years].reverse().map((y) => (
+              <MenuItem key={y} value={y}>
+                {y === latest ? `${y}년 (당해)` : `${y}년`}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+        <Box sx={{ ml: "auto" }}>
+          <LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />
+        </Box>
+      </Box>
+      {error ? (
+        <>
+          <ErrorBox message={error} onRetry={() => reload()} />
+          <Source>기관 유형별 평균은 「국가 공공기관 유형별 순위」 탭에서 볼 수 있습니다.</Source>
+        </>
+      ) : !data || year === null ? (
+        <SkeletonRows rows={5} />
+      ) : (
+        <>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            {year}년 · {ranked.length}곳{(q || group) && ` 중 ${shown.length}곳`} · 합계 높은 순
+            {year === latest && " · 공시 당해 연도 값(예산 기준일 수 있음)"}
+          </Typography>
+          {shown.length === 0 ? (
+            <EmptyState>조건에 맞는 기관이 없습니다.</EmptyState>
+          ) : (
+            <Box sx={{ overflow: "auto", maxHeight: { xs: "60vh", sm: 460 } }}>
+              <Box component="table" sx={tableSx} aria-label={`${year}년 국가 공공기관 신입사원 초임 순위`}>
+                <thead>
+                  <tr>
+                    <th>순위</th>
+                    <th className="name">기관</th>
+                    <th>합계</th>
+                    <th>기본급</th>
+                    <th>고정수당</th>
+                    <th>실적수당</th>
+                    <th>복리후생</th>
+                    <th>성과상여금</th>
+                    <th>기타</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.rank}</td>
+                      <td className="name">
+                        {r.name}
+                        <Typography component="span" variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                          {[r.type, r.ministry].filter(Boolean).join(" · ")}
+                        </Typography>
+                      </td>
+                      <Box component="td" sx={{ fontWeight: 700 }}>
+                        {formatManwon(r.cur.total)}
+                      </Box>
+                      <td>{formatManwon(r.cur.basic)}</td>
+                      <td>{formatManwon(r.cur.fixed)}</td>
+                      <td>{formatManwon(r.cur.performance)}</td>
+                      <td>{formatManwon(r.cur.benefit)}</td>
+                      <td>{formatManwon(r.cur.bonus)}</td>
+                      <td>{formatManwon(r.cur.other)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Box>
+            </Box>
+          )}
+          {missing.length > 0 && (
+            <Source>
+              {year}년 공시가 없거나 0으로 입력돼 순위에서 뺀 기관: {missing.join(", ")}
+            </Source>
+          )}
+        </>
+      )}
+      <Source>
+        출처: <ExternalLink href={ALIO_SINGLE_STATS}>ALIO 공공기관 경영정보 공개시스템 「단일항목 통계 › 신입사원 초임」</ExternalLink>. 일반정규직 신입사원 1인당 연간 초임,
+        공시 기준. 합계 = 기본급 + 고정수당 + 실적수당 + 복리후생 + 성과상여금(경영평가 성과급 포함) + 기타.
       </Source>
     </>
   );
@@ -144,30 +317,12 @@ function LocalPanel() {
   const [query, setQuery] = useState("");
   // 순위는 검색과 상관없이 전체 기준으로 매긴다
   const ranked = useMemo(() => (data ? data.rows.map((r, i) => ({ ...r, rank: i + 1 })) : []), [data]);
-  const q = query.replace(/\s+/g, "");
-  const shown = q ? ranked.filter((r) => r.name.replace(/\s+/g, "").includes(q)) : ranked;
+  const q = compact(query);
+  const shown = q ? ranked.filter((r) => compact(r.name).includes(q)) : ranked;
   return (
     <>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap", mb: 1 }}>
-        <TextField
-          id="salary-local-search"
-          type="search"
-          size="small"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="기관명 검색 (예: 도시공사)"
-          sx={{ flex: "1 1 220px", maxWidth: 320 }}
-          slotProps={{
-            htmlInput: { maxLength: 30, "aria-label": "지방공기업 기관명 검색" },
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-            },
-          }}
-        />
+        <SearchField id="salary-local-search" value={query} onChange={setQuery} placeholder="기관명 검색 (예: 도시공사)" label="지방공기업 기관명 검색" />
         <LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />
       </Box>
       {error ? (

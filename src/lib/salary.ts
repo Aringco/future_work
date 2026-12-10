@@ -39,6 +39,46 @@ export interface NationalPayData {
   rows: NationalPayRow[];
 }
 
+/** 국가 공공기관 기관별 신입사원 초임 항목 (ALIO 「직원 평균보수 현황 > 신입사원 초임」). 합계 = 나머지 항목의 합 */
+export const INSTITUTION_PAY_KEYS = ["total", "basic", "fixed", "performance", "benefit", "bonus", "other"] as const;
+export type InstitutionPayKey = (typeof INSTITUTION_PAY_KEYS)[number];
+export type InstitutionPay = Record<InstitutionPayKey, number>;
+
+export interface InstitutionPayRow {
+  /** ALIO 기관 코드 (C0297 등) */
+  id: string;
+  name: string;
+  /** 공기업(시장형) · 준정부기관(기금관리형) · 기타공공기관 등 */
+  type: string;
+  /** 주무부처 */
+  ministry: string;
+  /** years와 같은 순서 (천원). 그해 공시가 없거나 합계가 0이면 null */
+  pay: (InstitutionPay | null)[];
+}
+
+export interface InstitutionPayData {
+  /** 오래된 해부터. 마지막 해는 ALIO 공시 당해 연도 */
+  years: number[];
+  rows: InstitutionPayRow[];
+}
+
+/** 기관 유형 큰 갈래: "공기업(시장형)" → "공기업" */
+export function institutionGroup(type: string): string {
+  return type.replace(/\(.*\)$/, "").trim();
+}
+
+/** 고른 해의 순위: 합계 높은 순, 공시 없는 기관은 따로 */
+export function rankInstitutionPay(data: InstitutionPayData, year: number) {
+  const i = data.years.indexOf(year);
+  const ranked = data.rows
+    .filter((r) => r.pay[i])
+    .map((r) => ({ ...r, cur: r.pay[i] as InstitutionPay }))
+    .sort((a, b) => b.cur.total - a.cur.total || a.name.localeCompare(b.name, "ko"))
+    .map((r, idx) => ({ ...r, rank: idx + 1 }));
+  const missing = data.rows.filter((r) => !r.pay[i]).map((r) => r.name);
+  return { ranked, missing };
+}
+
 /** 천원 → "4,032만원" */
 export function formatManwon(thousandWon: number): string {
   return `${Math.round(thousandWon / 10).toLocaleString("ko-KR")}만원`;

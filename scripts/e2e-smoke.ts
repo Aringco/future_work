@@ -237,7 +237,7 @@ async function main() {
   await page.waitForTimeout(500);
   check("지방 필터 초기화 → 저장값 삭제", (await stored(page)).savedLocalJobFilters === undefined);
 
-  // 신입 초봉 순위: 지방공기업 순위표 + 국가 공공기관 유형별 표
+  // 신입 초봉 순위: 지방공기업 순위표 + 국가 공공기관 기관별 순위 + 유형별 표
   await page.locator("#local-jobs").getByRole("button", { name: "신입 초봉 순위" }).click();
   const salary = page.getByRole("dialog", { name: "공공기관 신입사원 초봉 순위" });
   await salary.waitFor();
@@ -247,7 +247,19 @@ async function main() {
   const firstPay = ((await localPay.locator("tbody tr").first().textContent()) ?? "").replace(/\s+/g, " ");
   check("초봉 순위: 지방공기업 기관별 (100곳 이상)", payRows >= 100 && /^1/.test(firstPay), `${payRows}곳 · ${firstPay.slice(0, 40)}`);
   if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/e2e-salary-local.png` });
-  await salary.getByRole("tab", { name: "국가 공공기관" }).click();
+  await salary.getByRole("tab", { name: "국가 공공기관", exact: true }).click();
+  const instPay = salary.getByRole("table", { name: /국가 공공기관 신입사원 초임 순위/ });
+  await instPay.waitFor({ timeout: 60_000 }).catch(() => {});
+  const instRows = await instPay.locator("tbody tr").count();
+  const firstInst = ((await instPay.locator("tbody tr").first().textContent().catch(() => "")) ?? "").replace(/\s+/g, " ");
+  check("초봉 순위: 국가 공공기관 기관별 (300곳 이상)", instRows >= 300 && /^1/.test(firstInst) && /만원/.test(firstInst), `${instRows}곳 · ${firstInst.slice(0, 40)}`);
+  await salary.getByRole("combobox", { name: "유형" }).click();
+  await page.getByRole("option", { name: "공기업", exact: true }).click();
+  const pubRows = await instPay.locator("tbody tr").count();
+  const pubTypes = await instPay.locator("tbody tr td.name").allTextContents();
+  check("초봉 순위: 기관별 유형 필터 (공기업)", pubRows > 0 && pubRows < instRows && pubTypes.every((t) => t.includes("공기업(")), `${pubRows}곳`);
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/e2e-salary-institutions.png` });
+  await salary.getByRole("tab", { name: "국가 공공기관 유형별 순위" }).click();
   const natPay = salary.getByRole("table", { name: "기관 유형별 신입사원 평균초임" });
   await natPay.waitFor({ timeout: 30_000 }).catch(() => {});
   const natText = ((await natPay.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ");
