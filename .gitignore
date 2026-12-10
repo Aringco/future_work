@@ -51,3 +51,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# PDF 미리보기(pdf.js) 실행 파일 — scripts/copy-pdfjs.mjs가 node_modules에서 복사
+/public/pdfjs

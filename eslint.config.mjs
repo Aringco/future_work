@@ -18,6 +18,8 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      // scripts/copy-pdfjs.mjs가 복사한 pdf.js 배포 파일
+      "public/pdfjs/**",
     ],
   },
 ];
