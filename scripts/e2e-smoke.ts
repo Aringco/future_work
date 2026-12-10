@@ -29,6 +29,8 @@ type Stored = {
   savedLangTests?: string[];
   plans: Record<string, { targets?: { key: string; text: string; date: string; source: string }[] }>;
   savedQnetFilters?: { jm?: { jmCd: string; label: string }[] };
+  savedJobFilters?: { keyword?: string };
+  savedLocalJobFilters?: { keyword?: string };
 };
 
 async function stored(page: Page): Promise<Stored> {
@@ -71,10 +73,10 @@ async function main() {
 
   // 1) 섹션 순서 · 처음에는 접혀 있음
   const ids = await page.$$eval("main section[id]", (els) => els.map((e) => e.id));
-  check("메인 섹션: ①②③ + 담을 항목", JSON.stringify(ids) === JSON.stringify(["jobs", "qnet", "toeic", "cart"]), ids.join(","));
+  check("메인 섹션: ①~④ + 담을 항목", JSON.stringify(ids) === JSON.stringify(["jobs", "local-jobs", "qnet", "toeic", "cart"]), ids.join(","));
   await page.locator("#jobs-header").waitFor();
-  const collapsed = await Promise.all(["jobs", "qnet", "toeic"].map((id) => page.locator(`#${id}-header`).getAttribute("aria-expanded")));
-  check("①②③ 처음에는 접힘", collapsed.every((v) => v === "false"), collapsed.join(","));
+  const collapsed = await Promise.all(["jobs", "local-jobs", "qnet", "toeic"].map((id) => page.locator(`#${id}-header`).getAttribute("aria-expanded")));
+  check("①~④ 처음에는 접힘", collapsed.every((v) => v === "false"), collapsed.join(","));
 
   // 공공데이터포털 키가 없으면 채용공고·자격사항은 카드가 나오지 않으므로 건너뛴다
   const health = await page.evaluate(() => fetch("/api/health").then((r) => r.json()).catch(() => null));
@@ -185,6 +187,74 @@ async function main() {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
   check("ESC로 모달 닫힘", (await page.getByRole("dialog").count()) === 0);
+
+  // 필터 기억: 바꾸면 저장 → 다음 방문(주소창에 필터 없음)에 복원, 주소창 필터가 우선하고 저장값은 그대로, 초기화하면 지움
+  await page.locator("#job-keyword").fill("사무");
+  await page.locator("#job-keyword").press("Enter");
+  await page.waitForTimeout(500);
+  check("채용 필터 저장", (await stored(page)).savedJobFilters?.keyword === "사무", JSON.stringify((await stored(page)).savedJobFilters));
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
+  await expand(page, "jobs");
+  await page.waitForFunction(() => (document.querySelector("#job-keyword") as HTMLInputElement | null)?.value === "사무", null, { timeout: 15_000 }).catch(() => {});
+  check("다음 방문에 저장한 채용 필터 적용", (await page.locator("#job-keyword").inputValue()) === "사무" && new URL(page.url()).searchParams.get("q") === "사무", page.url());
+  await page.goto(`${BASE}/?q=${encodeURIComponent("전산")}`, { waitUntil: "domcontentloaded" });
+  await expand(page, "jobs");
+  await page.waitForFunction(() => (document.querySelector("#job-keyword") as HTMLInputElement | null)?.value === "전산", null, { timeout: 15_000 }).catch(() => {});
+  check("주소창 필터가 우선, 저장값은 그대로", (await page.locator("#job-keyword").inputValue()) === "전산" && (await stored(page)).savedJobFilters?.keyword === "사무");
+  await page.locator("#jobs").getByRole("button", { name: "필터 초기화" }).click();
+  await page.waitForTimeout(500);
+  check("필터 초기화 → 저장한 필터 삭제", (await stored(page)).savedJobFilters === undefined && !new URL(page.url()).searchParams.has("q"), page.url());
+
+  // 지방공공기관 채용공고: 카드, 상세(클린아이 링크), 필터 기억
+  await expand(page, "local-jobs");
+  await cards(page, "local-jobs").first().waitFor({ timeout: 90_000 }).catch(() => {});
+  const localCount = await cards(page, "local-jobs").count();
+  check("지방공공기관 채용공고 카드 (최대 50)", localCount > 0 && localCount <= 50, `${localCount}장`);
+  if (SHOT_DIR) await page.locator("#local-jobs").screenshot({ path: `${SHOT_DIR}/e2e-local-jobs.png` });
+  const localApi = await page.evaluate(() => fetch("/api/local-jobs").then((r) => r.json()));
+  const localDeadlines: string[] = (localApi.data?.items ?? []).map((j: { deadline: string | null }) => j.deadline ?? "9999");
+  check(
+    "지방: 마감 임박순 + 전체 건수",
+    localDeadlines.length > 0 && localDeadlines.every((d, i) => i === 0 || localDeadlines[i - 1] <= d) && localApi.data.total >= localDeadlines.length,
+    `${localApi.data?.total}건 · 실패 시도 ${JSON.stringify(localApi.data?.failed)}`,
+  );
+  await cards(page, "local-jobs").first().getByRole("button", { name: /상세보기$/ }).click();
+  const localDialog = page.getByRole("dialog");
+  await localDialog.waitFor();
+  const cleaneye = await localDialog.getByRole("link", { name: /클린아이 공고/ }).getAttribute("href");
+  check("지방 상세: 클린아이 공고 링크 + 연봉", /^https:\/\/job\.cleaneye\.go\.kr\//.test(cleaneye ?? "") && (await localDialog.getByText("연봉", { exact: true }).count()) === 1, cleaneye ?? "");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
+  await page.locator("#local-job-keyword").fill("공사");
+  await page.locator("#local-job-keyword").press("Enter");
+  await page.waitForTimeout(500);
+  check("지방 필터 저장 (주소창 키 lq)", (await stored(page)).savedLocalJobFilters?.keyword === "공사" && new URL(page.url()).searchParams.get("lq") === "공사", page.url());
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
+  await expand(page, "local-jobs");
+  await page.waitForFunction(() => (document.querySelector("#local-job-keyword") as HTMLInputElement | null)?.value === "공사", null, { timeout: 15_000 }).catch(() => {});
+  check("다음 방문에 저장한 지방 필터 적용", (await page.locator("#local-job-keyword").inputValue()) === "공사");
+  await page.locator("#local-jobs").getByRole("button", { name: "필터 초기화" }).click();
+  await page.waitForTimeout(500);
+  check("지방 필터 초기화 → 저장값 삭제", (await stored(page)).savedLocalJobFilters === undefined);
+
+  // 신입 초봉 순위: 지방공기업 순위표 + 국가 공공기관 유형별 표
+  await page.locator("#local-jobs").getByRole("button", { name: "신입 초봉 순위" }).click();
+  const salary = page.getByRole("dialog", { name: "공공기관 신입사원 초봉 순위" });
+  await salary.waitFor();
+  const localPay = salary.getByRole("table", { name: /지방공기업 신입사원 평균임금 순위/ });
+  await localPay.waitFor({ timeout: 30_000 }).catch(() => {});
+  const payRows = await localPay.locator("tbody tr").count();
+  const firstPay = ((await localPay.locator("tbody tr").first().textContent()) ?? "").replace(/\s+/g, " ");
+  check("초봉 순위: 지방공기업 기관별 (100곳 이상)", payRows >= 100 && /^1/.test(firstPay), `${payRows}곳 · ${firstPay.slice(0, 40)}`);
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/e2e-salary-local.png` });
+  await salary.getByRole("tab", { name: "국가 공공기관" }).click();
+  const natPay = salary.getByRole("table", { name: "기관 유형별 신입사원 평균초임" });
+  await natPay.waitFor({ timeout: 30_000 }).catch(() => {});
+  const natText = ((await natPay.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ");
+  check("초봉 순위: 국가 공공기관 유형별", /전체/.test(natText) && /공기업/.test(natText) && /만원/.test(natText), natText.slice(0, 60));
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/e2e-salary.png` });
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
 
   // 3) Q-net: 기본 관심 종목 카드, 검색으로 종목 추가, Q-net 밖 시험 안내
   await expand(page, "qnet");
@@ -353,7 +423,7 @@ async function main() {
   const kept = (await htmlClass()).includes("dark") !== startDark && (await themeSwitch.isChecked()) !== startDark;
   check("테마 스위치 → 색 구성 전환·새로고침 후 유지", toggled && kept, await htmlClass());
   if (SHOT_DIR) {
-    for (const id of ["jobs", "qnet", "toeic"]) await expand(page, id);
+    for (const id of ["jobs", "local-jobs", "qnet", "toeic"]) await expand(page, id);
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOT_DIR}/e2e-desktop-${startDark ? "light" : "dark"}.png`, fullPage: true });
   }
@@ -362,7 +432,7 @@ async function main() {
   check("운영체제와 같은 쪽으로 돌리면 자동(system)", (await page.evaluate(() => localStorage.getItem("mui-mode"))) === "system");
 
   if (SHOT_DIR) {
-    for (const id of ["jobs", "qnet", "toeic"]) await expand(page, id);
+    for (const id of ["jobs", "local-jobs", "qnet", "toeic"]) await expand(page, id);
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOT_DIR}/e2e-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 375, height: 800 });
@@ -383,7 +453,7 @@ async function main() {
     const drawer = page.locator("#nav-drawer");
     await drawer.getByRole("navigation", { name: "메뉴" }).waitFor({ timeout: 5000 }).catch(() => {});
     const drawerLinks = await drawer.getByRole("navigation", { name: "메뉴" }).getByRole("link").allTextContents();
-    check("모바일: 상단 메뉴 숨김 → ☰ 사이드바에 메뉴 (내 발자취는 내 공간 안)", !(await sectionNav.isVisible()) && drawerLinks.length === 4, drawerLinks.join(","));
+    check("모바일: 상단 메뉴 숨김 → ☰ 사이드바에 메뉴 (내 발자취는 내 공간 안)", !(await sectionNav.isVisible()) && JSON.stringify(drawerLinks.map((t) => t.replace(/\d+$/, ""))) === JSON.stringify(["채용공고", "지방 채용", "자격사항", "어학자격", "내 공간"]), drawerLinks.join(","));
     await drawer.getByRole("link", { name: /^내 공간/ }).click();
     await page.waitForURL(/\/my$/, { timeout: 30_000 });
     await page.locator("#calendar").waitFor({ timeout: 30_000 });

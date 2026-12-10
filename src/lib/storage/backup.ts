@@ -59,9 +59,11 @@ export function mergeUserData(base: UserData, incoming: UserData): UserData {
   for (const [m, p] of Object.entries(incoming.plans)) plans[m] = plans[m] ? mergePlan(plans[m], p) : p;
 
   const seen = [...new Set([...base.seenJobIds, ...incoming.seenJobIds])];
-  // 관심 종목·어학 시험 설정은 기존 값이 없을 때만 가져온 값을 쓴다
+  // 관심 종목·어학 시험 설정·저장한 필터는 기존 값이 없을 때만 가져온 값을 쓴다
   const savedQnetFilters = base.savedQnetFilters ?? incoming.savedQnetFilters;
   const savedLangTests = base.savedLangTests ?? incoming.savedLangTests;
+  const savedJobFilters = base.savedJobFilters ?? incoming.savedJobFilters;
+  const savedLocalJobFilters = base.savedLocalJobFilters ?? incoming.savedLocalJobFilters;
   // 슬라이드 설정은 기존 값 우선, 발자취 기록은 같은 묶음이면 기존 기록 우선
   const space = base.space ?? incoming.space;
   const records = base.records || incoming.records ? capRecords({ ...incoming.records, ...base.records }) : undefined;
@@ -74,6 +76,8 @@ export function mergeUserData(base: UserData, incoming: UserData): UserData {
     seenJobIds: seen.length > MAX_SEEN_JOBS ? seen.slice(seen.length - MAX_SEEN_JOBS) : seen,
     ...(savedQnetFilters ? { savedQnetFilters } : {}),
     ...(savedLangTests ? { savedLangTests } : {}),
+    ...(savedJobFilters ? { savedJobFilters } : {}),
+    ...(savedLocalJobFilters ? { savedLocalJobFilters } : {}),
     ...(space ? { space } : {}),
     ...(records ? { records } : {}),
     ...(resume ? { resume } : {}),

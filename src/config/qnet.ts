@@ -27,7 +27,7 @@ export const MAX_SCHEDULE_CODES = 20;
 export const FAVORITE_JM: { jmCd: string; label: string }[] = [{ jmCd: "1320", label: "정보처리기사" }];
 
 /**
- * 일정을 자동으로 받을 수 없는 시험. 검색하면 시행기관과 이유를 안내하고 ⑤ 일정 추가로 직접 넣게 한다.
+ * 일정을 자동으로 받을 수 없는 시험. 검색하면 시행기관과 이유를 안내하고 내 공간의 일정 추가로 직접 넣게 한다.
  * (자동으로 받는 Q-net 밖 시험은 config/certs.ts)
  */
 export const NON_QNET_EXAMS: { keyword: string; name: string; agency: string; url: string; reason: string }[] = [

@@ -44,7 +44,7 @@ export function langTestById(id: string): LangTest | undefined {
   return LANG_TESTS.find((t) => t.id === id);
 }
 
-/** 일정을 자동으로 받지 않는 어학시험 (안내 + ⑤ 일정 추가로 직접 입력) */
+/** 일정을 자동으로 받지 않는 어학시험 (안내 + 내 공간의 일정 추가로 직접 입력) */
 export const LANG_UNAVAILABLE: { name: string; agency: string; url: string; reason: string }[] = [
   { name: "TOEFL", agency: "ETS", url: "https://www.ets.org/toefl", reason: "한국 시험일이 공개 목록 없이 ETS 계정 안에서만 조회되고, 약관이 내용 저장을 제한합니다" },
   { name: "OPIc", agency: "OPIc(멀티캠퍼스)", url: "https://www.opic.co.kr", reason: "사이트가 자동 수집을 허용하지 않습니다(robots.txt)" },

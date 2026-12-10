@@ -3,7 +3,7 @@
  */
 import { z } from "zod";
 import { ALL_CODES, PAGE_SIZE, USER_DEFAULT_FILTERS } from "@/config/job-filters";
-import type { JobFilters } from "@/types/job";
+import type { JobFilters, SavedJobFilters } from "@/types/job";
 
 const list = (allowed: Set<string>) =>
   z
@@ -61,14 +61,51 @@ export function filtersToQuery(f: JobFilters): URLSearchParams {
   return sp;
 }
 
+const LOCATION_KEYS = ["q", "rgn", "hire", "se", "edu", "ncs", "ongoing", "page", "sort"];
+
+/** 주소창에 채용공고 필터가 있는지 (있으면 저장한 필터보다 주소창이 우선) */
+export function hasFilterQuery(search: string): boolean {
+  const sp = new URLSearchParams(search);
+  return LOCATION_KEYS.some((k) => sp.has(k));
+}
+
 /** 브라우저 주소창에서 필터를 복원. 잘못된 값이면 기본 필터 */
 export function filtersFromLocation(search: string): JobFilters {
   const sp = new URLSearchParams(search);
-  const keys = ["q", "rgn", "hire", "se", "edu", "ncs", "ongoing", "page", "sort"];
+  const keys = LOCATION_KEYS;
   if (!keys.some((k) => sp.has(k))) return USER_DEFAULT_FILTERS;
   try {
     return filtersFromQuery(Object.fromEntries(keys.filter((k) => sp.has(k)).map((k) => [k, sp.get(k) ?? undefined])));
   } catch {
     return USER_DEFAULT_FILTERS;
   }
+}
+
+/** 저장할 값 (고른 조건만). 아무것도 고르지 않았으면 null → 저장한 필터를 지운다 */
+export function toSavedJobFilters(f: JobFilters): SavedJobFilters | null {
+  const saved: SavedJobFilters = {
+    keyword: f.keyword,
+    regions: f.regions,
+    hireTypes: f.hireTypes,
+    recruitType: f.recruitType,
+    education: f.education,
+    ncs: f.ncs,
+  };
+  const empty = !saved.keyword && !saved.recruitType && [saved.regions, saved.hireTypes, saved.education, saved.ncs].every((a) => !a.length);
+  return empty ? null : saved;
+}
+
+/** 저장된 필터 → 쓸 수 있는 값만 (코드 목록이 바뀌어 없어진 값은 버린다) */
+export function sanitizeJobFilters(raw: Partial<Record<keyof SavedJobFilters, unknown>> | null | undefined): JobFilters {
+  if (!raw) return USER_DEFAULT_FILTERS;
+  const arr = (v: unknown, allowed: Set<string>) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && allowed.has(x)) : []);
+  return {
+    ...USER_DEFAULT_FILTERS,
+    keyword: typeof raw.keyword === "string" ? raw.keyword.trim().slice(0, 50) : "",
+    regions: arr(raw.regions, ALL_CODES.regions),
+    hireTypes: arr(raw.hireTypes, ALL_CODES.hireTypes),
+    recruitType: typeof raw.recruitType === "string" && ALL_CODES.recruitType.has(raw.recruitType) ? raw.recruitType : "",
+    education: arr(raw.education, ALL_CODES.education),
+    ncs: arr(raw.ncs, ALL_CODES.ncs),
+  };
 }

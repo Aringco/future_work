@@ -23,9 +23,10 @@ import { AccountButton } from "@/components/AccountButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { usePendingFootprints } from "@/hooks/usePendingFootprints";
 
-/** ①②③은 메인 화면의 섹션 ("/#id"라 내 공간에서도 메인의 해당 섹션으로 간다), 내 공간은 별도 페이지 */
+/** ①~④는 메인 화면의 섹션 ("/#id"라 내 공간에서도 메인의 해당 섹션으로 간다), 내 공간은 별도 페이지 */
 const NAV = [
   { href: "/#jobs", label: "채용공고" },
+  { href: "/#local-jobs", label: "지방 채용" },
   { href: "/#qnet", label: "자격사항" },
   { href: "/#toeic", label: "어학자격" },
   { href: "/my", label: "내 공간", page: true },

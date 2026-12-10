@@ -34,7 +34,7 @@ export interface LanguageSectionProps {
 /** 섹션 DOM id는 예전 "toeic"을 유지한다 (주소 #toeic, 상단 메뉴) */
 export function LanguageSection(props: LanguageSectionProps) {
   return (
-    <AccordionSection id="toeic" index={3} title="어학자격" description="공공기관 채용에서 인정하는 어학시험 · 시험을 골라 다가오는 회차를 확인하세요 · 하루 1회 수집">
+    <AccordionSection id="toeic" index={4} title="어학자격" description="공공기관 채용에서 인정하는 어학시험 · 시험을 골라 다가오는 회차를 확인하세요 · 하루 1회 수집">
       <LanguageBody {...props} />
     </AccordionSection>
   );

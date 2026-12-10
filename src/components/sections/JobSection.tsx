@@ -1,10 +1,8 @@
 "use client";
 
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import SearchIcon from "@mui/icons-material/Search";
 import Box from "@mui/material/Box";
 import InputAdornment from "@mui/material/InputAdornment";
-import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
@@ -17,16 +15,15 @@ import { CardCarousel } from "@/components/ui/CardCarousel";
 import { EmptyState, ErrorBox, SkeletonRows } from "@/components/ui/Feedback";
 import { InfoCard } from "@/components/ui/InfoCard";
 import { LastUpdated } from "@/components/ui/LastUpdated";
-import { Modal } from "@/components/ui/Modal";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import { EDUCATION, HIRE_TYPES, NCS, RECRUIT_TYPES, REGIONS, USER_DEFAULT_FILTERS } from "@/config/job-filters";
 import { useApi } from "@/hooks/useApi";
 import type { PickState } from "@/lib/cart";
 import { daysUntil, dDayLabel, formatYmdKo, todayKST } from "@/lib/date";
-import { filtersFromLocation, filtersToQuery } from "@/lib/job-query";
-import { jobScheduleItems } from "@/lib/job-schedule";
-import type { JobAttachment, JobFilters, JobListResult, JobPosting } from "@/types/job";
-import { AttachmentViewer, JobFiles } from "./JobAttachments";
+import { filtersFromLocation, filtersToQuery, hasFilterQuery, sanitizeJobFilters, toSavedJobFilters } from "@/lib/job-query";
+import type { JobFilters, JobListResult, JobPosting, SavedJobFilters } from "@/types/job";
+import { JobDetailModal } from "./JobDetailModal";
+import { SalaryButton } from "./SalaryRanking";
 
 const URL_KEYS = ["q", "rgn", "hire", "se", "edu", "ncs", "ongoing", "page", "sort"];
 
@@ -51,6 +48,13 @@ export interface JobSectionProps {
   /** 공고의 담기 상태 */
   pickState?: (jobId: string) => PickState;
   onToast?: (msg: string) => void;
+  /**
+   * 저장해 둔 필터. undefined = 사용자 저장소를 아직 읽는 중(목록 요청을 미룬다), null = 저장한 필터 없음.
+   * 주소창에 필터가 있으면 주소창이 우선한다.
+   */
+  savedFilters?: Partial<SavedJobFilters> | null;
+  /** 필터를 바꿀 때마다 저장 (null = 지움). 없으면 저장하지 않는다 */
+  onSaveFilters?: (f: SavedJobFilters | null) => void;
 }
 
 export function JobSection(props: JobSectionProps) {
@@ -64,7 +68,7 @@ export function JobSection(props: JobSectionProps) {
 /** 카드 목록은 항상 진행 중 공고, 전체 기준 마감 임박순 (서버에서 정렬) */
 const FIXED = { ongoingOnly: true, page: 1, sort: "deadline" } as const;
 
-function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProps) {
+function JobBody({ seenIds, onSeen, onPick, pickState, onToast, savedFilters, onSaveFilters }: JobSectionProps) {
   const pickOf = (job: JobPosting | null): PickState | undefined => (job && onPick && pickState && job.deadline ? pickState(job.id) : undefined);
   const toggle = (job: JobPosting) => {
     const msg = onPick?.(job);
@@ -75,13 +79,17 @@ function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProp
   const [keywordDraft, setKeywordDraft] = useState("");
   const [detail, setDetail] = useState<JobPosting | null>(null);
 
-  // 주소창에서 필터 복원 (SSR과 하이드레이션 불일치 방지를 위해 마운트 후)
+  // 필터 복원: 주소창 > 저장한 필터 > 기본 필터 (SSR과 하이드레이션 불일치 방지를 위해 마운트 후, 저장소를 읽은 뒤 한 번)
+  const savedLoaded = savedFilters !== undefined;
   useEffect(() => {
-    const f = { ...filtersFromLocation(window.location.search), ...FIXED, pageSize: USER_DEFAULT_FILTERS.pageSize };
+    if (ready || !savedLoaded) return;
+    const search = window.location.search;
+    const base = hasFilterQuery(search) ? filtersFromLocation(search) : sanitizeJobFilters(savedFilters);
+    const f = { ...base, ...FIXED, pageSize: USER_DEFAULT_FILTERS.pageSize };
     setFilters(f);
     setKeywordDraft(f.keyword);
     setReady(true);
-  }, []);
+  }, [ready, savedLoaded, savedFilters]);
 
   useEffect(() => {
     if (ready) syncUrl(filters);
@@ -94,7 +102,12 @@ function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProp
     if (data?.items.length && onSeen) onSeen(data.items.map((j) => j.id));
   }, [data, onSeen]);
 
-  const update = (patch: Partial<JobFilters>) => setFilters((f) => ({ ...f, ...patch, ...FIXED }));
+  // 사용자가 바꾼 필터만 저장한다 (주소창으로 연 필터는 저장한 필터를 덮어쓰지 않는다)
+  const change = (next: JobFilters) => {
+    setFilters(next);
+    onSaveFilters?.(toSavedJobFilters(next));
+  };
+  const update = (patch: Partial<JobFilters>) => change({ ...filters, ...patch, ...FIXED });
   const today = todayKST();
   const activeFilterCount = useMemo(
     () =>
@@ -113,7 +126,8 @@ function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProp
 
   return (
     <>
-      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1.5 }}>
+      <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
+        <SalaryButton initialTab="national" />
         <LastUpdated fetchedAt={meta?.fetchedAt} loading={loading} onRefresh={() => reload(true)} />
       </Box>
 
@@ -179,7 +193,7 @@ function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProp
               variant="ghost"
               onClick={() => {
                 setKeywordDraft("");
-                setFilters({ ...USER_DEFAULT_FILTERS, ...FIXED });
+                change({ ...USER_DEFAULT_FILTERS, ...FIXED });
               }}
             >
               필터 초기화
@@ -252,178 +266,5 @@ function JobBody({ seenIds, onSeen, onPick, pickState, onToast }: JobSectionProp
         onToggle={detail && pickOf(detail) !== undefined ? () => toggle(detail) : undefined}
       />
     </>
-  );
-}
-
-const JOB_MODAL_WIDTH = 780;
-
-function JobDetailModal({
-  job,
-  today,
-  onClose,
-  pick,
-  onToggle,
-}: {
-  job: JobPosting | null;
-  today: string;
-  onClose: () => void;
-  pick?: PickState;
-  onToggle?: () => void;
-}) {
-  const schedule = useMemo(() => (job ? jobScheduleItems(job) : []), [job]);
-  // 첨부문서를 누르면 모달이 넓어지고 오른쪽(모바일은 아래)에 미리보기가 열린다
-  const [preview, setPreview] = useState<JobAttachment | null>(null);
-  const [shownJob, setShownJob] = useState(job);
-  if (job !== shownJob) {
-    setShownJob(job);
-    setPreview(null);
-  }
-  return (
-    <Modal
-      open={!!job}
-      title="채용공고 상세"
-      onClose={onClose}
-      maxWidth={preview ? "xl" : "md"}
-      // 기본 상세 창은 sm(600px)의 1.3배
-      paperMaxWidth={preview ? undefined : JOB_MODAL_WIDTH}
-      footer={
-        <>
-          {pick !== undefined && onToggle && (
-            <Button variant={pick === "none" ? "primary" : "secondary"} onClick={onToggle} aria-pressed={pick === "saved" ? undefined : pick === "selected"} disabled={pick === "saved"}>
-              {pick === "saved" ? "내 공간에 담김" : pick === "selected" ? "선택 해제" : `담기 (일정 ${schedule.length}개)`}
-            </Button>
-          )}
-          <Button variant={pick === undefined ? "primary" : "secondary"} onClick={onClose}>
-            닫기
-          </Button>
-        </>
-      }
-    >
-      {job && (
-        <Box
-          sx={
-            preview
-              ? {
-                  display: "grid",
-                  gap: 2,
-                  gridTemplateColumns: { xs: "1fr", md: "minmax(300px, 380px) minmax(0, 1fr)" },
-                  height: { md: "calc(100vh - 220px)" },
-                  minHeight: { md: 420 },
-                }
-              : undefined
-          }
-        >
-          <Stack spacing={1.5} sx={{ fontSize: 14, minWidth: 0, ...(preview ? { overflowY: { md: "auto" }, pr: { md: 1 } } : {}) }}>
-            <Box>
-              <Typography sx={{ fontWeight: 700 }}>{job.title}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {job.institution}
-                {job.deadline && ` · 마감 ${formatYmdKo(job.deadline)} (${dDayLabel(job.deadline, today)})`}
-              </Typography>
-            </Box>
-            <Box
-              component="dl"
-              sx={{ m: 0, display: "grid", gridTemplateColumns: "5rem 1fr", rowGap: 0.75, "& dt": { color: "text.secondary" }, "& dd": { m: 0 } }}
-            >
-              <dt>고용형태</dt>
-              <dd>{job.hireTypes.join(", ") || "–"}</dd>
-              <dt>채용구분</dt>
-              <dd>{job.recruitType || "–"}</dd>
-              <dt>지역</dt>
-              <dd>{job.regions.join(", ") || "–"}</dd>
-              <dt>학력</dt>
-              <dd>{job.education.join(", ") || "–"}</dd>
-              <dt>NCS</dt>
-              <dd>{job.ncs.join(", ") || "–"}</dd>
-              <dt>인원</dt>
-              <dd>{job.headcount ? `${job.headcount}명` : "–"}</dd>
-            </Box>
-            {schedule.length > 0 && (
-              <Box>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  채용 일정 {pick === "saved" ? <Badge tone="green">내 공간에 담김</Badge> : pick === "selected" ? <Badge tone="brand">선택됨</Badge> : null}
-                </Typography>
-                <Box
-                  component="ul"
-                  aria-label="채용 일정"
-                  sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 1.5, rowGap: 0.25 }}
-                >
-                  {schedule.map((it) => (
-                    <Box component="li" key={`${it.kind}-${it.start}`} sx={{ display: "contents" }}>
-                      <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", color: "var(--app-text)" }}>
-                        {formatYmdKo(it.start)}
-                        {it.end && ` ~ ${formatYmdKo(it.end)}`}
-                      </Box>
-                      <Box component="span" sx={{ color: "text.secondary" }}>
-                        {it.label}
-                      </Box>
-                    </Box>
-                  ))}
-                </Box>
-                {schedule.length === 1 ? (
-                  <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
-                    전형절차에 날짜가 없어 접수 기간만 담습니다. 서류·면접 일정은 첨부된 공고문을 확인하세요.
-                  </Typography>
-                ) : (
-                  <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
-                    서류·면접 등은 전형절차 문구에서 찾은 날짜입니다. 정확한 일정은 공고문으로 확인하세요.
-                  </Typography>
-                )}
-              </Box>
-            )}
-            {[
-              ["지원자격", job.qualification],
-              ["우대사항", job.preference],
-              ["전형절차", job.procedure],
-            ].map(([label, text]) =>
-              text ? (
-                <Box key={label}>
-                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                    {label}
-                  </Typography>
-                  <Box
-                    sx={{
-                      whiteSpace: "pre-line",
-                      wordBreak: "keep-all",
-                      maxHeight: 200,
-                      overflowY: "auto",
-                      bgcolor: "var(--app-subtle)",
-                      borderRadius: 1,
-                      p: 1,
-                    }}
-                  >
-                    {text}
-                  </Box>
-                </Box>
-              ) : null,
-            )}
-            <JobFiles jobId={job.id} selected={preview} onPreview={(f) => setPreview((cur) => (cur?.url === f.url ? null : f))} />
-            <Stack direction="row" spacing={2}>
-              <Link
-                href={job.alioUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                underline="hover"
-                sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
-              >
-                잡알리오 공고 <OpenInNewIcon sx={{ fontSize: 14 }} />
-              </Link>
-              {job.sourceUrl && (
-                <Link
-                  href={job.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  underline="hover"
-                  sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
-                >
-                  기관 원문 <OpenInNewIcon sx={{ fontSize: 14 }} />
-                </Link>
-              )}
-            </Stack>
-          </Stack>
-          {preview && <AttachmentViewer jobId={job.id} file={preview} onClose={() => setPreview(null)} />}
-        </Box>
-      )}
-    </Modal>
   );
 }

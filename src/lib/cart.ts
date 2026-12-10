@@ -7,7 +7,7 @@ import type { JobPosting } from "@/types/job";
 import type { UserData } from "@/types/user-data";
 
 /**
- * 담을 항목(장바구니). ①②③ 카드에서 고른 공고·시험 회차를 모아 두었다가 [내 공간에 담기]로 한 번에 달력·연간 계획에 넣는다.
+ * 담을 항목(장바구니). ①~④ 카드에서 고른 공고·시험 회차를 모아 두었다가 [내 공간에 담기]로 한 번에 달력·연간 계획에 넣는다.
  * Google 로그인으로 다른 사이트를 다녀와도 남아 있도록 localStorage에 저장한다.
  */
 export const CART_KEY = "career-dashboard:cart";

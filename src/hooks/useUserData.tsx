@@ -13,7 +13,7 @@ import { CloudSync, readSyncMeta, RemoteDataError, writeSyncMeta, type RemoteRep
 import { stableStringify } from "@/lib/sync/reconcile";
 import { createSupabaseRepo } from "@/lib/sync/supabase-repo";
 import type { ExamDateKind, ExamSchedule } from "@/types/exam";
-import type { JobPosting } from "@/types/job";
+import type { JobPosting, LocalJobFilters, SavedJobFilters } from "@/types/job";
 import type { JobScheduleItem } from "@/lib/job-schedule";
 import { capResume, isEmptyResume } from "@/lib/resume";
 import type { FootprintRecord, MonthlyPlan, QnetFavorite, Resume, SpacePrefs, UserData, UserEvent } from "@/types/user-data";
@@ -65,6 +65,9 @@ export interface UserDataApi {
   setQnetFavorites: (list: QnetFavorite[] | null) => void;
   /** 어학자격 섹션에서 켜 둔 시험 저장 */
   setLangTests: (ids: string[]) => void;
+  /** 채용공고 필터 저장 (null이면 지운다 → 기본 필터) */
+  setJobFilters: (f: SavedJobFilters | null) => void;
+  setLocalJobFilters: (f: LocalJobFilters | null) => void;
 
   /** 담을 항목(장바구니)을 달력·연간 계획에 넣는다 */
   applyCart: (items: CartItem[]) => Omit<ApplyResult, "data">;
@@ -84,6 +87,15 @@ export interface UserDataApi {
   signOut: (opts?: { force?: boolean }) => Promise<boolean>;
   /** 모든 데이터 초기화: 이 브라우저의 사본과, 로그인 중이면 계정에 저장된 데이터까지 지운다 */
   resetAll: () => Promise<void>;
+}
+
+/** 저장 필드 하나를 바꾼다 (null이면 지운다). 값이 같으면 같은 객체를 돌려줘 저장·동기화를 건너뛴다 */
+function withField<K extends "savedJobFilters" | "savedLocalJobFilters">(d: UserData, key: K, value: UserData[K] | null): UserData {
+  if (stableStringify(d[key] ?? null) === stableStringify(value ?? null)) return d;
+  const next: UserData = { ...d };
+  if (value) next[key] = value;
+  else delete next[key];
+  return next;
 }
 
 const UserDataContext = createContext<UserDataApi | null>(null);
@@ -413,6 +425,8 @@ export function UserDataProvider({ children, store: injected, repo: injectedRepo
         apply({ ...cur, savedQnetFilters: list ? { ...rest, jm: list } : rest });
       },
       setLangTests: (ids) => apply({ ...dataRef.current, savedLangTests: ids }),
+      setJobFilters: (f) => apply(withField(dataRef.current, "savedJobFilters", f)),
+      setLocalJobFilters: (f) => apply(withField(dataRef.current, "savedLocalJobFilters", f)),
       applyCart: (items) => {
         const { data: next, ...summary } = applyCart(dataRef.current, items);
         apply(next);

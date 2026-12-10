@@ -134,6 +134,9 @@ export const resumeSchema = z.object({
   ),
 });
 
+/** 저장한 필터의 코드 목록 */
+const codeList = z.array(z.string().max(60)).max(40);
+
 export const userDataSchema = z.looseObject({
   version: z.literal(1),
   events: z.array(userEventSchema).default([]),
@@ -143,6 +146,17 @@ export const userDataSchema = z.looseObject({
     .array(z.string().regex(/^[a-z-]{2,30}$/))
     .max(20)
     .optional(),
+  // 저장한 채용 필터: 형식이 틀리면 필터만 버리고(catch) 나머지 데이터는 그대로 읽는다. 값은 쓸 때 다시 거른다
+  savedJobFilters: z
+    .object({ keyword: z.string().max(50), regions: codeList, hireTypes: codeList, recruitType: z.string().max(20), education: codeList, ncs: codeList })
+    .partial()
+    .optional()
+    .catch(undefined),
+  savedLocalJobFilters: z
+    .object({ keyword: z.string().max(50), sido: codeList, entGb: codeList, jobTypes: codeList, recruitType: z.string().max(20), fields: codeList })
+    .partial()
+    .optional()
+    .catch(undefined),
   savedQnetFilters: z
     .object({
       tab: z.string().optional(),

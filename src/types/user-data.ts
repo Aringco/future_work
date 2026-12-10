@@ -1,3 +1,5 @@
+import type { LocalJobFilters, SavedJobFilters } from "./job";
+
 export type EventCategory = "exam" | "registration" | "result" | "study" | "job" | "etc";
 
 export type EventSource = "manual" | "qnet" | "toeic" | "job";
@@ -53,6 +55,10 @@ export interface UserData {
   seenJobIds: string[];
   /** jm: 사용자가 검색해 추가한 Q-net 관심 종목 (없으면 config의 FAVORITE_JM) */
   savedQnetFilters?: { tab?: string; jm?: QnetFavorite[] };
+  /** 공공기관 채용공고에서 마지막으로 고른 필터 (다음 방문에 자동 적용, 없으면 기본 필터) */
+  savedJobFilters?: Partial<SavedJobFilters>;
+  /** 지방공공기관 채용공고에서 마지막으로 고른 필터 */
+  savedLocalJobFilters?: Partial<LocalJobFilters>;
   /** 어학자격 섹션에서 켜 둔 시험 id (config/lang.ts). 없으면 기본값 */
   savedLangTests?: string[];
   /** 내 공간 슬라이드 설정 */

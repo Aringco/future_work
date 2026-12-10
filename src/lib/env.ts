@@ -1,7 +1,8 @@
 import "server-only";
 
 /** odcloud = 공공데이터포털 파일데이터 자동변환 API (공통 키 사용, 데이터셋마다 활용신청 필요) */
-export type KeyedService = "jobalio" | "qnet" | "odcloud";
+/** klid = 한국지역정보개발원(클린아이) 채용정보·신입사원 평균임금 (공통 키) */
+export type KeyedService = "jobalio" | "qnet" | "odcloud" | "klid";
 
 export class MissingKeyError extends Error {
   readonly code = "MISSING_KEY";
@@ -29,5 +30,6 @@ export function keyStatus(): Record<KeyedService, boolean> {
     jobalio: common || !!read("JOBALIO_SERVICE_KEY"),
     qnet: common || !!read("QNET_SERVICE_KEY"),
     odcloud: common,
+    klid: common,
   };
 }

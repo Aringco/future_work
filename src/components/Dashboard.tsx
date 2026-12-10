@@ -5,6 +5,7 @@ import { useCallback, useMemo } from "react";
 import { CartBar } from "@/components/CartBar";
 import { JobSection } from "@/components/sections/JobSection";
 import { LanguageSection } from "@/components/sections/LanguageSection";
+import { LocalJobSection } from "@/components/sections/LocalJobSection";
 import { QnetSection } from "@/components/sections/QnetSection";
 import type { ExamPickBridge } from "@/components/sections/exam-shared";
 import { Button } from "@/components/ui/Button";
@@ -17,7 +18,7 @@ import { jobCartKey } from "@/lib/cart";
 import { scheduleKeyOf } from "@/lib/calendar/to-events";
 
 /**
- * 메인 화면: ①②③에서 카드를 골라 담을 항목에 모으고, 아래 [내 공간에 담기]로 내 공간(달력·연간 계획)에 넣는다.
+ * 메인 화면: ①~④에서 카드를 골라 담을 항목에 모으고, 아래 [내 공간에 담기]로 내 공간(달력·연간 계획)에 넣는다.
  * 알림·로그인·사용자 데이터·담을 항목은 레이아웃의 Providers가 준다.
  */
 export function Dashboard() {
@@ -40,7 +41,7 @@ export function Dashboard() {
   );
   const jobPickState = useCallback((id: string) => stateOf(jobCartKey(id), "job"), [stateOf]);
 
-  const { markJobsSeen, setQnetFavorites } = ud;
+  const { markJobsSeen, setQnetFavorites, setJobFilters, setLocalJobFilters } = ud;
   const onSeen = useCallback((ids: string[]) => markJobsSeen(ids), [markJobsSeen]);
   const qnetFavorites = ud.data.savedQnetFilters?.jm ?? FAVORITE_JM;
 
@@ -56,7 +57,24 @@ export function Dashboard() {
           </Stack>
         </Notice>
       )}
-      <JobSection seenIds={ud.initialSeenJobIds} onSeen={ud.loaded ? onSeen : undefined} onPick={ready ? toggleJob : undefined} pickState={jobPickState} onToast={toast} />
+      <JobSection
+        seenIds={ud.initialSeenJobIds}
+        onSeen={ud.loaded ? onSeen : undefined}
+        onPick={ready ? toggleJob : undefined}
+        pickState={jobPickState}
+        onToast={toast}
+        savedFilters={ud.loaded ? (ud.data.savedJobFilters ?? null) : undefined}
+        onSaveFilters={ud.loaded ? setJobFilters : undefined}
+      />
+      <LocalJobSection
+        seenIds={ud.initialSeenJobIds}
+        onSeen={ud.loaded ? onSeen : undefined}
+        onPick={ready ? toggleJob : undefined}
+        pickState={jobPickState}
+        onToast={toast}
+        savedFilters={ud.loaded ? (ud.data.savedLocalJobFilters ?? null) : undefined}
+        onSaveFilters={ud.loaded ? setLocalJobFilters : undefined}
+      />
       <QnetSection bridge={bridge} onToast={toast} favorites={qnetFavorites} onFavoritesChange={ud.loaded ? setQnetFavorites : undefined} />
       <LanguageSection bridge={bridge} onToast={toast} selected={ud.data.savedLangTests} onSelectedChange={ud.loaded ? ud.setLangTests : undefined} />
       <CartBar />

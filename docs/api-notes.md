@@ -247,3 +247,30 @@
 
 - 키: TOEIC은 저장된 일정 호환을 위해 `toeic:{시험일}` 그대로, 나머지는 `lang:{시험}:{회차 또는 시험일}`. 달력 이벤트·연간 계획 목표는 모두 "어학"(`source: "toeic"`) 묶음
 - 픽스처: `ybm-jpt.html`, `ybm-toeic-speaking.html`, `teps-2026.html`, `teps-2027.html`, `hsk-ibt.html`, `jlpt-main.html`, `flex-home.html`
+
+## 7. 지방공공기관 채용정보·신입 초봉 — 2026-12 조사
+
+### 7.1 한국지역정보개발원_채용정보 조회 서비스 (15159757)
+
+- `GET https://apis.data.go.kr/B551982/openApiEmployInfo/openXmlEmployInfo?serviceKey=…&sidoCd=007001&type=xml`
+- **XML만** 온다. 페이지 파라미터 없음(시도별 전체), `totalCount`는 항목 수와 맞지 않아(0) 쓰지 않는다.
+- `resultCode` 0 = SUCCESS_INFO, 3 = NONOTEXISTDATA_ERROR(데이터 없음 → 빈 목록).
+- 시도코드: 007001 서울, 002 부산, 003 대구, 004 인천, 005 광주(전남광주통합특별시로 합쳐져 항상 비어 있음 → 뺌), 006 대전, 007 울산, 008 경기, 009 강원, 010 충북, 011 충남, 012 전북, 013 전남광주통합특별시, 014 경북, 015 경남, 016 제주, 017 세종. 018~020은 비어 있음.
+- 2026-12-10 기준 전체 656건(모집중 610, 모집예정 46).
+- 빈 값은 `"null"`·`"-"`(가끔 `"없음"`) 문자열.
+- 주요 필드: ENT_NAME(기관), ENT_TITLE(제목), ENT_GB(지방공사·지방공단·지방출연기관·지방출자기관), ENT_KIND, SIDO_CD(시도 이름), STATUS, ENT_RECRUIT(NCS 대분류 이름 또는 기타), EMPLOY_NUM, EMPLOY_GB(신입·경력·신입+경력), JOB_TYPE(일반정규직·무기계약직·일반계약직·전문계약직·기간제·인턴·비상임), YEARINCOME("3000만원 이상" 같은 구간 문구), JUDGE_METHOD(심사방법), LOCAL_YN·LOCAL_NAME·LOCAL_REASON(지역제한), ENT_LICENSE1~4, SPECIAL_ITEM(우대), PUB_DATE·PUB_END_DATE, FILE_NAME1~3(파일 이름만, 내려받기 주소 없음), URL(`https://job.cleaneye.go.kr/user/ypCareersData.do?idx=N`), NO(공고 번호, 시도와 상관없이 고유).
+- job.cleaneye.go.kr·www.cleaneye.go.kr의 robots.txt는 `Disallow: /` → **페이지를 받지 않고 링크만** 건다. 첨부파일도 사이트에서 직접 받도록 안내.
+
+### 7.2 한국지역정보개발원_신입사원 평균임금 조회 서비스 (15056680)
+
+- `GET https://apis.data.go.kr/B551982/openApiNewAverPay2/openXmlNewAverPay2?serviceKey=…&ac_year=2025&pageNo=1&numOfRows=500&type=xml` (type과 상관없이 XML)
+- 필드: AC_YEAR, ENT_NAME, BASIC_PAY(기본급), BENEFIT_PAY(급여성 복리후생비), EXTRA_PAY(수당), OVERTIME_PAY(시간외근무수당), N_SUM(합계), STAFF(직원수, 0·소수 있음). 단위 천원.
+- 지방공기업(공사·공단) 경영공시만 들어 있고 지방 출자·출연기관은 없다. 2025년 166곳, 2024년 165곳, 2026년은 아직 없음(빈 응답) → 올해부터 두 해 전까지 차례로 찾는다.
+- 합계 0(미공시) 2곳, 비현실적으로 큰 값 5곳(서산시시설관리공단 542,640·부산 남구 190,835·단양관광공사 118,056 등, 인원 합계로 입력된 것으로 보임) → 6만(천원) 초과는 순위에서 빼고 따로 표시.
+
+### 7.3 국가 공공기관 신입 초임
+
+- 연결된 API(잡알리오 목록·상세)에는 보수 필드가 없다. `1051000/public_inst`(공공기관 정보)는 기관 목록이고 활용신청 전이라 403.
+- 공공데이터포털에 기관별 신입 초임 API·파일데이터 없음(2026-12 검색).
+- ALIO `https://www.alio.go.kr/statistics/employeeAvg.do`(robots.txt 허용)의 「신입사원 평균초임」 표: 기관 유형(전체·공기업·시장형·준시장형·준정부기관·기금관리형·위탁집행형·기타공공기관) × 최근 5개년, 단위 천원 → 7일 캐시로 읽는다.
+- 기관별 값은 ALIO 단일·복합통계 화면/엑셀로만 제공. 필요하면 해마다 엑셀을 받아 `data/` JSON으로 옮기는 방식(KCA 일정과 같은 방식)으로 확장할 수 있다.

@@ -12,7 +12,7 @@ export const SELF_HOSTED = process.env.HOSTING_MODE?.trim() === "self";
  * 이용약관·개인정보처리방침 시행일 (내용을 바꾸면 함께 바꾸고, 이전 내용은 Git 기록으로 남는다).
  * 자체 서버로 옮길 때는 전환일을 환경변수 LEGAL_EFFECTIVE_DATE(예: "2026년 12월 20일")로 넣어 빌드한다.
  */
-export const LEGAL_EFFECTIVE_DATE = process.env.LEGAL_EFFECTIVE_DATE?.trim() || "2026년 12월 9일";
+export const LEGAL_EFFECTIVE_DATE = process.env.LEGAL_EFFECTIVE_DATE?.trim() || "2026년 12월 10일";
 
 /**
  * 운영자(개인정보 보호책임자) 연락 이메일. 서버 전용 환경변수 CONTACT_EMAIL에서 읽는다.
